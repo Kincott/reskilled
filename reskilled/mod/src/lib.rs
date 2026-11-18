@@ -115,7 +115,10 @@ impl Hooks for Mod {
                 .listeners
                 .add_listener(id.clone(), converter, Arc::new(Folder(listener)))
             {
-                Ok(()) => added.push(id),
+                Ok(()) => {
+                    log::info!("Reskilled reads data folder {id}");
+                    added.push(id)
+                }
                 Err(error) => log::warn!("Reskilled could not add a data listener: {error:?}"),
             }
         }
@@ -126,14 +129,18 @@ impl Hooks for Mod {
         ) else {
             return;
         };
-        if event
+        match event
             .listeners
             .add_listener(load.clone(), converter, Arc::new(Load))
-            .is_ok()
         {
-            for folder in added {
-                let _ = event.listeners.add_dependency(folder, load.clone());
+            Ok(()) => {
+                for folder in added {
+                    if let Err(error) = event.listeners.add_dependency(folder, load.clone()) {
+                        log::warn!("Reskilled could not order its data load: {error:?}");
+                    }
+                }
             }
+            Err(error) => log::warn!("Reskilled could not add its data load: {error:?}"),
         }
     }
 
@@ -621,6 +628,7 @@ impl ServerReloadListener for Folder {
                 Err(error) => log::warn!("Reskilled skipped {id}: {error}"),
             }
         }
+        log::info!("Reskilled found {} files in {}", files.len(), self.0.folder);
         let listener = self.0.clone();
         Ok(<dyn ReloadApply>::new(move || {
             on::server_reload_listener_apply(&listener, &files);
