@@ -11,10 +11,16 @@ Needs launcher 0.2.70 or newer. The first time, and after changing the registry 
 ~/Applications/horizon/horizon-launcher native-lock reskilled/mod
 ```
 
-Then build the mod into the instance (code, data and English come from the one folder) and start it:
+Then pack the mod, install it in the instance by hand (`horizon-native-mods/`, turned on in `horizon-mods.txt`), build
+the instance's native mods and start it. Building a folder (`native-build reskilled/mod`) compiles the code only:
+the data and English come from the installed `.hmod`.
 
 ```sh
-~/Applications/horizon/horizon-launcher native-build reskilled/mod --instance skills-dev --trust-native-code
+I=~/.local/share/horizon/instances/skills-dev
+(cd reskilled/mod && cargo horizon-mod build)
+mkdir -p "$I/horizon-native-mods" && cp reskilled/mod/target/horizon-mod/reskilled.hmod "$I/horizon-native-mods/"
+grep -q '^mod.reskilled:true' "$I/horizon-mods.txt" 2>/dev/null || echo 'mod.reskilled:true' >> "$I/horizon-mods.txt"
+~/Applications/horizon/horizon-launcher native-build --instance skills-dev --trust-native-code
 ~/Applications/horizon/horizon-launcher play --instance skills-dev --world reskilled-test --creative
 ```
 
