@@ -4,8 +4,8 @@
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use horizon_client::mod_api::{
-    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Host, Tag,
+use crate::game::{
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Game, Tag,
 };
 
 use skills_core::wire::ToClient;
@@ -49,7 +49,7 @@ fn decode(saved: &Compound) -> Result<Homes, AttachmentError> {
 static CURRENT: Mutex<Option<Homes>> = Mutex::new(None);
 
 /// Reads the homes from the world if this server has not yet.
-pub fn ensure_loaded(host: &mut dyn Host) {
+pub fn ensure_loaded(host: &mut dyn Game) {
     let mut current = lock(&CURRENT);
     if current.is_none() {
         *current = Some(SAVED.get(host, Holder::Level).unwrap_or_default());
@@ -57,7 +57,7 @@ pub fn ensure_loaded(host: &mut dyn Host) {
 }
 
 /// The player's respawn point changed (`death_reset` clears it).
-pub fn set(host: &mut dyn Host, player: u128, dimension: &str, pos: [i32; 3], cause: &str) {
+pub fn set(host: &mut dyn Game, player: u128, dimension: &str, pos: [i32; 3], cause: &str) {
     ensure_loaded(host);
     let homes = {
         let mut current = lock(&CURRENT);
@@ -76,7 +76,7 @@ pub fn set(host: &mut dyn Host, player: u128, dimension: &str, pos: [i32; 3], ca
 }
 
 /// Tells the player's client where their home is, for drawing perks' areas around it.
-pub fn send(host: &mut dyn Host, player: u128) {
+pub fn send(host: &mut dyn Game, player: u128) {
     ensure_loaded(host);
     let message = ToClient::Home {
         home: home_of(player),

@@ -4,8 +4,8 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Mutex;
 
-use horizon_client::mod_api::{
-    EquipmentSlot, Host, ItemStack, NativeEffect, NativeInventoryKind, RandomSource,
+use crate::game::{
+    EquipmentSlot, Game, ItemStack, NativeEffect, NativeInventoryKind, RandomSource,
 };
 use skills_core::locks::{TargetKind, matches};
 
@@ -103,7 +103,7 @@ struct Replant {
 /// health and armor runes are noted, kill effects given, harmful effects shortened, a sleeper who got up noticed,
 /// enchanted gear mended, crops around them grown and their replants planted.
 pub fn run_for(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     player: u128,
     dimension: &str,
     feet: [f64; 3],
@@ -165,7 +165,7 @@ const ARMOR: [EquipmentSlot; 4] = [
     EquipmentSlot::Feet,
 ];
 
-fn count_armor_runes(host: &dyn Host, player: u128) {
+fn count_armor_runes(host: &dyn Game, player: u128) {
     if effects_of(player).is_none_or(|e| e.enchanted_armor.is_none()) {
         return;
     }
@@ -179,7 +179,7 @@ fn count_armor_runes(host: &dyn Host, player: u128) {
 
 /// A listed effect that came on the player since their last tick (new, or a fresh dose longer than what was left)
 /// is cut to its share of its time, once.
-fn shorten_effects(host: &mut dyn Host, player: u128) {
+fn shorten_effects(host: &mut dyn Game, player: u128) {
     let Some(effects) = effects_of(player).filter(|e| !e.shorter_effects.is_empty()) else {
         lock(&SEEN_EFFECTS).remove(&player);
         return;
@@ -259,7 +259,7 @@ fn notice_getting_up(player: u128, asleep: bool) {
 
 /// Restful sleep: a player who just got into bed has the effects it clears lifted and kept aside; a full night's
 /// sleep ends them for good and heals the player; out of bed any other way, they get them back as they were.
-fn rest(host: &mut dyn Host, player: u128) {
+fn rest(host: &mut dyn Game, player: u128) {
     let taken = |list: &Mutex<Vec<u128>>| {
         let mut list = lock(list);
         let before = list.len();
@@ -315,7 +315,7 @@ pub fn left_game(player: u128) {
 }
 
 /// Near their home, the player keeps their near-home effects.
-fn home_effects(host: &mut dyn Host, player: u128, dimension: &str, feet: [f64; 3]) {
+fn home_effects(host: &mut dyn Game, player: u128, dimension: &str, feet: [f64; 3]) {
     let Some(effects) = effects_of(player).filter(|e| !e.near_home.is_empty()) else {
         return;
     };
@@ -389,7 +389,7 @@ pub fn may_spawn(dimension: &str, category: &str, pos: [i32; 3]) -> bool {
 }
 
 /// On the interval, each enchanted item worn, in the off hand or in the hand loses some damage.
-fn mend_runes(host: &mut dyn Host, player: u128, selected: usize) {
+fn mend_runes(host: &mut dyn Game, player: u128, selected: usize) {
     let Some((interval, points)) = effects_of(player).and_then(|e| e.rune_repair) else {
         return;
     };
@@ -447,7 +447,7 @@ fn due(timers: &Mutex<BTreeMap<u128, u64>>, player: u128, every: u64) -> bool {
 }
 
 /// Tells the player's client how many seconds their last stand still rests, when they have one.
-pub fn send_last_stand(_host: &mut dyn Host, player: u128) {
+pub fn send_last_stand(_host: &mut dyn Game, player: u128) {
     let Some((_, rest)) = effects_of(player).and_then(|e| e.last_stand) else {
         return;
     };
@@ -507,7 +507,7 @@ pub fn on_damage(entity: i32, kind: &str, damage_type: &str, amount: &mut f32) {
 
 /// A mob of `kind` killed by a player is about to drop its XP: the player who hurt it last earns their kill
 /// effects for it, given on their next tick.
-pub fn on_kill(host: &dyn Host, entity: u32, kind: &str) {
+pub fn on_kill(host: &dyn Game, entity: u32, kind: &str) {
     let Some(player) = focus::credited(entity) else {
         return;
     };
@@ -536,7 +536,7 @@ pub fn on_kill(host: &dyn Host, entity: u32, kind: &str) {
 }
 
 /// A block placed at `pos`: its `age` then (a crop's stage), to tell later whether it grew.
-pub fn on_place(host: &dyn Host, dimension: &str, pos: [i32; 3]) {
+pub fn on_place(host: &dyn Game, dimension: &str, pos: [i32; 3]) {
     let age = host
         .level(dimension)
         .and_then(|level| host.level_block_property(level, pos, AGE));
@@ -561,7 +561,7 @@ pub fn drop_bonus_allowed(player: u128, dimension: &str, pos: [i32; 3]) -> bool 
 /// A player is breaking the block at `pos` (`placed` when a player had placed it): a block they placed unchanged
 /// gets no drop bonus, a block they placed is noted for salvage, and a ripe crop they replant is noted, to take a
 /// seed from its drops.
-pub fn on_break(host: &mut dyn Host, player: u128, dimension: &str, pos: [i32; 3], placed: bool) {
+pub fn on_break(host: &mut dyn Game, player: u128, dimension: &str, pos: [i32; 3], placed: bool) {
     let Some(level) = host.level(dimension) else {
         return;
     };
@@ -614,7 +614,7 @@ pub fn on_break(host: &mut dyn Host, player: u128, dimension: &str, pos: [i32; 3
 /// already does), and a noted
 /// ripe crop gives up one of its seeds to be planted again.
 pub fn on_drops(
-    host: &dyn Host,
+    host: &dyn Game,
     player: u128,
     dimension: &str,
     pos: [i32; 3],
@@ -658,7 +658,7 @@ pub fn on_drops(
     replant.seed_taken = true;
 }
 
-fn plant_again(host: &mut dyn Host, player: u128) {
+fn plant_again(host: &mut dyn Game, player: u128) {
     let now = queue::now();
     let ready: Vec<Replant> = {
         let mut replants = lock(&REPLANTS);
@@ -683,7 +683,7 @@ fn plant_again(host: &mut dyn Host, player: u128) {
     }
 }
 
-fn grow_crops(host: &mut dyn Host, player: u128, dimension: &str, feet: [f64; 3]) {
+fn grow_crops(host: &mut dyn Game, player: u128, dimension: &str, feet: [f64; 3]) {
     let Some((radius, interval, chance, crops)) =
         effects_of(player).and_then(|e| e.crop_growth.clone())
     else {
@@ -752,7 +752,7 @@ pub(crate) fn reset() {
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::{BlockStateId, ItemStack};
+    use crate::game::{BlockStateId, ItemStack};
     use serde_json::{Value, json};
     use skills_core::progress::{PlayerState, SkillProgress};
 
@@ -959,7 +959,7 @@ mod tests {
         // one 5 blocks away
         let _serial = exclusive();
         let mut host = TestHost {
-            random: Some(horizon_client::mod_api::LegacyRandom::new(1)),
+            random: Some(crate::game::LegacyRandom::new(1)),
             ..TestHost::default()
         };
         host.block_tags
@@ -1036,7 +1036,7 @@ mod tests {
         let mut stack = ItemStack::new(item, 1);
         stack.damage = damage;
         for e in enchantments {
-            stack.data_mut().enchantments.push(((*e).into(), 1));
+            stack.enchantments.push(((*e).into(), 1));
         }
         stack
     }

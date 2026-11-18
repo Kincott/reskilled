@@ -4,7 +4,7 @@
 //! native mod lists Reskilled as an optional dependency and calls these behind `#[cfg(feature = "reskilled")]`;
 //! see `claude-skill/reskilled-modding/integration.md`. Call them on the server.
 
-use horizon_client::mod_api::{Flow, Host, ItemStack};
+use crate::game::{Flow, Game, ItemStack};
 use skills_core::defs::{Action, TargetKind};
 use skills_core::progress::level;
 
@@ -14,7 +14,7 @@ use crate::server::state::state_of;
 
 /// The player's level in the skill: 1 when never raised, 0 for a skill the data does not have or a player whose
 /// skills cannot be read.
-pub fn skill_level(host: &mut dyn Host, player: u128, skill: &str) -> u32 {
+pub fn skill_level(host: &mut dyn Game, player: u128, skill: &str) -> u32 {
     let Some(data) = current() else { return 0 };
     if data.defs.skill(skill).is_none() {
         return 0;
@@ -23,7 +23,7 @@ pub fn skill_level(host: &mut dyn Host, player: u128, skill: &str) -> u32 {
 }
 
 /// Whether the player owns the perk (switched on or off).
-pub fn has_perk(host: &mut dyn Host, player: u128, perk: &str) -> bool {
+pub fn has_perk(host: &mut dyn Game, player: u128, perk: &str) -> bool {
     state_of(host, player).is_ok_and(|state| {
         state
             .skills
@@ -35,13 +35,13 @@ pub fn has_perk(host: &mut dyn Host, player: u128, perk: &str) -> bool {
 /// Whether the player may use the ability (`dashmod:dash`): true when no lock names it or they have the levels it
 /// needs, or when locks are off for them (creative or spectator, by the settings). When they may not, they get the
 /// usual "Needs Agility 10" warning, as for any other lock. Run the ability only when this is true.
-pub fn may_use_ability(host: &mut dyn Host, player: u128, ability: &str) -> bool {
+pub fn may_use_ability(host: &mut dyn Game, player: u128, ability: &str) -> bool {
     let exempt = listed(host, |p| p.uuid == player).is_some_and(|actor| actor.exempt);
     may_use_ability_as(host, player, exempt, ability)
 }
 
 /// [`may_use_ability`] for a player known to be exempt from locks or not.
-fn may_use_ability_as(host: &mut dyn Host, player: u128, exempt: bool, ability: &str) -> bool {
+fn may_use_ability_as(host: &mut dyn Game, player: u128, exempt: bool, ability: &str) -> bool {
     let actor = Actor {
         player,
         entity: 0,
@@ -55,7 +55,7 @@ fn may_use_ability_as(host: &mut dyn Host, player: u128, exempt: bool, ability: 
 /// keeps them from wearing its item and none of its enchantments does, or when locks are off for them. When they may
 /// not, they get the usual warning ("Needs Agility 10", or "Protection III needs Agility 6"). Accept the item only
 /// when this is true.
-pub fn may_equip(host: &mut dyn Host, player: u128, stack: &ItemStack) -> bool {
+pub fn may_equip(host: &mut dyn Game, player: u128, stack: &ItemStack) -> bool {
     let exempt = listed(host, |p| p.uuid == player).is_some_and(|actor| actor.exempt);
     may_equip_as(host, player, exempt, stack, true)
 }
@@ -63,14 +63,14 @@ pub fn may_equip(host: &mut dyn Host, player: u128, stack: &ItemStack) -> bool {
 /// [`may_equip`] without the warning: for checking what a player already wears in your slots, after their levels
 /// may have dropped (a reset, a death penalty, new data on `/reload`). Take off what this says no to, and tell the
 /// player as your mod does.
-pub fn may_wear(host: &mut dyn Host, player: u128, stack: &ItemStack) -> bool {
+pub fn may_wear(host: &mut dyn Game, player: u128, stack: &ItemStack) -> bool {
     let exempt = listed(host, |p| p.uuid == player).is_some_and(|actor| actor.exempt);
     may_equip_as(host, player, exempt, stack, false)
 }
 
 /// [`may_equip`] and [`may_wear`] for a player known to be exempt from locks or not.
 fn may_equip_as(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     player: u128,
     exempt: bool,
     stack: &ItemStack,
@@ -90,7 +90,7 @@ mod tests {
     use serde_json::json;
     use skills_core::progress::{PlayerState, SkillProgress};
 
-    use horizon_client::mod_api::ItemStack;
+    use crate::game::ItemStack;
 
     use super::*;
     use crate::server::data::tests::load;
@@ -178,10 +178,10 @@ mod tests {
             item: item.into(),
             count: 1,
             damage: 0,
-            extra: None,
+            ..ItemStack::default()
         };
         if let Some((id, level)) = enchantment {
-            stack.data_mut().enchantments.push((id.into(), level));
+            stack.enchantments.push((id.into(), level));
         }
         stack
     }

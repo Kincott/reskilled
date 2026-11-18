@@ -6,7 +6,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Mutex;
 
-use horizon_client::mod_api::Host;
+use crate::game::Game;
 use skills_core::defs::{EarnRule, Matcher, TargetKind};
 use skills_core::locks::{Facts, NoFacts, matches};
 use skills_core::progress::{earn, level};
@@ -58,7 +58,7 @@ fn any_picks(matchers: &[Matcher], id: &str) -> bool {
 }
 
 /// A block broken with what the main hand holds.
-pub fn on_break(host: &dyn Host, player: u128, main_hand: Option<&str>) {
+pub fn on_break(host: &dyn Game, player: u128, main_hand: Option<&str>) {
     let Some(item) = main_hand else { return };
     let facts = HostFacts(host);
     credit(player, 1.0, |rule| match rule {
@@ -157,7 +157,7 @@ pub fn hurt(victim: i32, causing: i32, damage_type: &str) {
 
 /// The player's own tick: their work turns into progress at the rule's pace, levels climbed are said on the action
 /// bar and shared. Under the rule that skills are only bought, the work is dropped.
-pub fn run_for(host: &mut dyn Host, player: u128) {
+pub fn run_for(host: &mut dyn Game, player: u128) {
     let Some(work) = lock(&PENDING).remove(&player) else {
         return;
     };

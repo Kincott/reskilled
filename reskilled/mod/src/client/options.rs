@@ -3,7 +3,8 @@
 //! that explains the row under the mouse, and Defaults and Done. On a narrow window they make one column that
 //! scrolls.
 
-use horizon_client::mod_api::{Flow, Host, HudBatch};
+use crate::game::TextExt;
+use crate::game::{Flow, Game, HudBatch};
 use skills_core::wire::ToServer;
 
 use super::cache::{CLICK_SOUND, ClientCache, Tab as WindowTab, with};
@@ -214,7 +215,7 @@ fn body_of(size: [f32; 2], cache: &ClientCache) -> Rect {
 
 /// A row: its label at the left and its value on a button at the right; greyed when the player cannot change it.
 fn draw_row(
-    host: &dyn Host,
+    host: &dyn Game,
     batch: &mut HudBatch,
     r: &Rect,
     label: &str,
@@ -252,7 +253,7 @@ fn draw_row(
 }
 
 /// Draws the options in the window's body.
-pub fn draw(host: &dyn Host, batch: &mut HudBatch, size: [f32; 2], mouse: [f32; 2]) {
+pub fn draw(host: &dyn Game, batch: &mut HudBatch, size: [f32; 2], mouse: [f32; 2]) {
     let over = |r: &Rect| r.contains(mouse[0], mouse[1]);
     with(|cache| {
         let body = body_of(size, cache);
@@ -356,7 +357,7 @@ fn back(cache: &ClientCache) -> WindowTab {
 
 /// A click on the options: a row changes its value (a rule only for operators), Defaults resets the display
 /// options, Done and the right button go back.
-pub fn click(host: &dyn Host, size: [f32; 2], at: [f32; 2], mouse_button: i32) -> Flow {
+pub fn click(host: &dyn Game, size: [f32; 2], at: [f32; 2], mouse_button: i32) -> Flow {
     with(|cache| {
         if mouse_button == RIGHT_BUTTON {
             cache.tab = back(cache);
@@ -409,7 +410,7 @@ pub fn scroll(cache: &mut ClientCache, size: [f32; 2], amount: f64) {
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::HudBatch;
+    use crate::game::HudBatch;
     use skills_core::rules::Rules;
     use skills_core::wire::ToServer;
 
@@ -575,7 +576,7 @@ mod tests {
             inside(&rule(&l, RuleChoice::PerkSwitches)),
             LEFT_BUTTON,
         );
-        horizon_client::mod_api::dispatch_tick(&mut host, &mods());
+        crate::test_host::dispatch::dispatch_tick(&mut host, &mods());
         std::fs::remove_dir_all(&dir).unwrap();
 
         // Then perk switches turn off, and the server is asked for the new rules
@@ -602,7 +603,7 @@ mod tests {
             inside(&rule(&l, RuleChoice::PerkSwitches)),
             LEFT_BUTTON,
         );
-        horizon_client::mod_api::dispatch_tick(&mut host, &mods());
+        crate::test_host::dispatch::dispatch_tick(&mut host, &mods());
         std::fs::remove_dir_all(&dir).unwrap();
 
         // Then the rules are greyed, the note says only operators can change them, and nothing is asked

@@ -1,7 +1,8 @@
 //! The anvil's check: a result the player cannot use yet is not taken on the first click. A warning over the anvil
 //! says what it needs, a second click on the result takes it anyway, and the player can turn the warning off.
 
-use horizon_client::mod_api::{Flow, Host, HudBatch, ItemStack};
+use crate::game::TextExt;
+use crate::game::{Flow, Game, HudBatch, ItemStack};
 use skills_core::progress::level;
 
 use super::cache::{CLICK_SOUND, ClientCache, with};
@@ -57,7 +58,7 @@ pub fn warning_toggle(panel: [f32; 4]) -> Rect {
 
 /// Reads the anvil's result when an anvil is open, asking the server what it needs when that is not known yet;
 /// a warning about a result that is no longer there goes.
-pub fn on_tick(host: &mut dyn Host) {
+pub fn on_tick(host: &mut dyn Game) {
     let open = with(|cache| cache.open_menu.as_deref() == Some(ANVIL));
     let result = if open {
         host.menu_stacks()
@@ -85,7 +86,7 @@ pub fn note_screen(menu: Option<&str>) {
 /// shown; while it shows, a click on the result takes it, a click on its toggle turns the warning off (or on), a
 /// click elsewhere on it does nothing, and any other click closes it and goes ahead.
 pub fn click(
-    host: &dyn Host,
+    host: &dyn Game,
     menu: Option<&str>,
     panel: [f32; 4],
     at: [f32; 2],
@@ -153,7 +154,7 @@ fn needs(cache: &mut ClientCache, stack: &ItemStack) -> Vec<String> {
 
 /// Draws the warning over the anvil while it is up.
 pub fn draw(
-    host: &dyn Host,
+    host: &dyn Game,
     batch: &mut HudBatch,
     menu: Option<&str>,
     panel: [f32; 4],

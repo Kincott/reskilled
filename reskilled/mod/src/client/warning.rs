@@ -2,7 +2,8 @@
 //! skill and level it needs, and how far the player is. It sits above the hotbar while playing and at the top while
 //! a screen is up (an inventory would hide it), for the three seconds the cache keeps it.
 
-use horizon_client::mod_api::{Host, HudBatch, NativeScreenKind};
+use crate::game::TextExt;
+use crate::game::{Game, HudBatch, NativeScreenKind};
 use skills_core::progress::level;
 
 use super::cache::{WarningPlace, with};
@@ -40,7 +41,7 @@ pub fn place(size: [f32; 2], playing: bool, text_width: f32) -> Rect {
 }
 
 /// Draws the warning while one is up, unless the HUD is hidden.
-pub fn draw(host: &dyn Host, batch: &mut HudBatch, hidden: bool) {
+pub fn draw(host: &dyn Game, batch: &mut HudBatch, hidden: bool) {
     if hidden {
         return;
     }
@@ -101,7 +102,8 @@ pub fn draw(host: &dyn Host, batch: &mut HudBatch, hidden: bool) {
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::{HudBatch, dispatch_gui_render_post};
+    use crate::game::{HudBatch};
+use crate::test_host::dispatch::{dispatch_gui_render_post};
     use skills_core::defs::{Action, SkillDef};
     use skills_core::progress::{PlayerState, SkillProgress};
     use skills_core::registry::Defs;

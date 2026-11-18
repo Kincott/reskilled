@@ -1,7 +1,8 @@
 //! Every line the server shows players, as a translation key with its English, so a player without the mod's
 //! language file (a vanilla client on a dedicated server, the console) still reads English.
 
-use horizon_client::mod_api::Text;
+use crate::game::TextExt;
+use crate::game::Text;
 use skills_core::defs::PerkDef;
 use skills_core::progress::{Refusal, Request};
 use skills_core::registry::Defs;

@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::sync::Mutex;
 
-use horizon_client::mod_api::Host;
+use crate::game::Game;
 use skills_core::defs::{Reward, TargetKind};
 use skills_core::locks::matches;
 
@@ -73,7 +73,7 @@ pub fn on_place(dimension: &str, pos: [i32; 3]) {
 /// false for a creative or spectator player, who earns nothing. Whether a player had placed the block, so other
 /// rewards for work (earning) can leave it out.
 pub fn on_break(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     player: u128,
     rewarded: bool,
     dimension: &str,
@@ -95,7 +95,7 @@ pub fn on_break(
 }
 
 /// [`on_break`]'s rewards for a player who earns them.
-fn pay_break(host: &mut dyn Host, player: u128, dimension: &str, pos: [i32; 3], placed: bool) {
+fn pay_break(host: &mut dyn Game, player: u128, dimension: &str, pos: [i32; 3], placed: bool) {
     lock(&BROKEN).insert(pos, (player, queue::now()));
     let rewards = rewards_of(player);
     if !rewards.iter().any(|r| matches!(r, Reward::Break { .. })) {
@@ -179,7 +179,7 @@ pub fn kill_xp(entity: u32, xp: i32) {
 }
 
 /// The player took `count` items out of a furnace.
-pub fn on_smelt(_host: &mut dyn Host, player: u128, count: u32) {
+pub fn on_smelt(_host: &mut dyn Game, player: u128, count: u32) {
     let each = summed(player, |r| match r {
         Reward::Smelt { points } => Some(*points),
         _ => None,
@@ -188,7 +188,7 @@ pub fn on_smelt(_host: &mut dyn Host, player: u128, count: u32) {
 }
 
 /// The player tamed an animal.
-pub fn on_tame(_host: &mut dyn Host, player: u128) {
+pub fn on_tame(_host: &mut dyn Game, player: u128) {
     owe(
         player,
         summed(player, |r| match r {
@@ -199,7 +199,7 @@ pub fn on_tame(_host: &mut dyn Host, player: u128) {
 }
 
 /// The player bred a pair of animals.
-pub fn on_breed(_host: &mut dyn Host, player: u128) {
+pub fn on_breed(_host: &mut dyn Game, player: u128) {
     owe(
         player,
         summed(player, |r| match r {
@@ -239,7 +239,7 @@ pub fn travel(players: &[(u128, &str, [f64; 3], bool)]) {
 }
 
 /// [`travel`] for the players on the server now, who are also remembered by entity id for kills.
-pub fn watch(host: &dyn Host) {
+pub fn watch(host: &dyn Game) {
     let players = host.server_players();
     let steps: Vec<(u128, &str, [f64; 3], bool)> = players
         .iter()
@@ -268,7 +268,7 @@ pub fn rewarded(game_mode: i32) -> bool {
 
 /// The player's own tick (`player_tick`, where Horizon reaches them): gives them the whole points they are owed,
 /// keeping the fraction; when giving fails they wait for the next tick.
-pub fn pay(host: &mut dyn Host, player: u128) {
+pub fn pay(host: &mut dyn Game, player: u128) {
     let due = lock(&OWED).get(&player).copied().unwrap_or(0.0).floor();
     if due < 1.0 {
         return;
@@ -298,7 +298,7 @@ pub(crate) fn reset() {
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::Host;
+    use crate::game::Game;
     use serde_json::json;
 
     use super::*;

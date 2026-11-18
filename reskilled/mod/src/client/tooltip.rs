@@ -2,7 +2,8 @@
 //! cross, red while unmet (with the player's own level) and green once met. A locked item's tooltip also gets a red
 //! border.
 
-use horizon_client::mod_api::{ItemStack, Text};
+use crate::game::TextExt;
+use crate::game::{ItemStack, Text};
 use skills_core::defs::Action;
 use skills_core::locks::enchantment_cause;
 use skills_core::progress::level;
@@ -112,7 +113,8 @@ pub(super) fn action_name(action: Action) -> &'static Message {
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::{ItemStack, Text, dispatch_tooltip};
+    use crate::game::{ItemStack, Text};
+use crate::test_host::dispatch::{dispatch_tooltip};
     use skills_core::defs::{Action, SkillDef};
     use skills_core::locks::Requirements;
     use skills_core::progress::{PlayerState, SkillProgress};
@@ -188,7 +190,7 @@ mod tests {
             item: item.into(),
             count: 1,
             damage: 0,
-            extra: None,
+            ..ItemStack::default()
         };
         let mut lines: Vec<(Text, u32)> = vec![(Text::literal("Diamond Pickaxe"), WHITE)];
         dispatch_tooltip(host, &mods(), &stack, &mut lines);
@@ -204,11 +206,10 @@ mod tests {
 
     /// The colour of the part of the line that holds `part`.
     fn colour_of(line: &Text, part: &str) -> Option<u32> {
-        line.spans
-            .iter()
-            .find(|span| span.text.contains(part))?
-            .style
-            .color
+        line.spans()
+            .into_iter()
+            .find(|(text, _)| text.contains(part))?
+            .1
     }
 
     const WHITE: u32 = 0xFFFF_FFFF;
@@ -336,10 +337,9 @@ mod tests {
             item: "minecraft:wooden_sword".into(),
             count: 1,
             damage: 0,
-            extra: None,
+            ..ItemStack::default()
         };
         sword
-            .data_mut()
             .enchantments
             .push(("minecraft:sharpness".into(), 3));
 
@@ -375,10 +375,10 @@ mod tests {
                 item: item.into(),
                 count: 1,
                 damage: 0,
-                extra: None,
+                ..ItemStack::default()
             };
             let (mut background, mut top, mut bottom) = (1, 2, 3);
-            horizon_client::mod_api::dispatch_tooltip_color(
+            crate::test_host::dispatch::dispatch_tooltip_color(
                 &host,
                 &mods(),
                 Some(&stack),
@@ -410,7 +410,7 @@ mod tests {
         // When their tooltips are drawn, then a tick passes
         let stick = tooltip(&host, "minecraft:stick");
         let sword = tooltip(&host, "minecraft:diamond_sword");
-        horizon_client::mod_api::dispatch_tick(&mut host, &mods());
+        crate::test_host::dispatch::dispatch_tick(&mut host, &mods());
 
         // Then neither gets a line, and the sword is asked for
         assert_eq!((stick.len(), sword.len()), (1, 1));

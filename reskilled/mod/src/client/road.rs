@@ -2,7 +2,8 @@
 //! advancement frames below it, on vanilla's stone backdrop; a header with the level and its raise; and a dock that
 //! tells about one perk and unlocks it.
 
-use horizon_client::mod_api::Text;
+use crate::game::TextExt;
+use crate::game::Text;
 use skills_core::area::area_of;
 use skills_core::defs::{Effect, PerkDef, skill_rgb};
 use skills_core::progress::{
@@ -1112,7 +1113,7 @@ pub(super) fn click(
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::HudBatch;
+    use crate::game::HudBatch;
     use skills_core::progress::Request;
 
     use super::*;

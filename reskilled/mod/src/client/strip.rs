@@ -1,7 +1,8 @@
 //! The skill strip: a column of the player's skills, each its icon and level, beside their inventory and the
 //! crafting table, so they see what they can use while they craft. A display setting; hovering a skill names it.
 
-use horizon_client::mod_api::{Host, HudBatch};
+use crate::game::TextExt;
+use crate::game::{Game, HudBatch};
 use skills_core::progress::level;
 
 use super::cache::with;
@@ -21,7 +22,7 @@ const ICON: f32 = 16.0;
 /// has it on, and there is room: a small panel in the window's own style, one slot per skill with its icon, and
 /// the level where a stack's count goes.
 pub fn draw_beside(
-    host: &dyn Host,
+    host: &dyn Game,
     batch: &mut HudBatch,
     screen: &str,
     menu: Option<&str>,
@@ -93,7 +94,7 @@ pub fn draw_beside(
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::HudBatch;
+    use crate::game::HudBatch;
     use skills_core::defs::SkillDef;
     use skills_core::progress::{PlayerState, SkillProgress};
     use skills_core::registry::Defs;

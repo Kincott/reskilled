@@ -4,11 +4,12 @@
 //! The hooks only find who acts (an [`Actor`]); the functions here decide, so tests reach them without a
 //! `NativeServerPlayer`, which a test cannot build.
 
+use crate::game::TextExt;
 use std::collections::BTreeMap;
 use std::sync::Mutex;
 
-use horizon_client::mod_api::{
-    Compound, EntityRef, EquipmentSlot, Flow, Host, ItemStack, NativeInventoryKind,
+use crate::game::{
+    Compound, EntityRef, EquipmentSlot, Flow, Game, ItemStack, NativeInventoryKind,
     NativeServerPlayer, Tag,
 };
 use skills_core::defs::{Action, Settings, WornSlot};
@@ -81,13 +82,13 @@ fn settings() -> Settings {
 }
 
 /// The player whose action the hook hears.
-pub fn acting(host: &dyn Host) -> Option<Actor> {
+pub fn acting(host: &dyn Game) -> Option<Actor> {
     host.acting_player()
         .map(|player| Actor::of(&player, &settings()))
 }
 
 /// An online player, by uuid or by entity id.
-pub fn listed(host: &dyn Host, matches: impl Fn(&NativeServerPlayer) -> bool) -> Option<Actor> {
+pub fn listed(host: &dyn Game, matches: impl Fn(&NativeServerPlayer) -> bool) -> Option<Actor> {
     let settings = settings();
     host.server_players()
         .iter()
@@ -96,7 +97,7 @@ pub fn listed(host: &dyn Host, matches: impl Fn(&NativeServerPlayer) -> bool) ->
 }
 
 /// The rider, when it is a player.
-pub fn rider(host: &dyn Host, entity: u32, kind: &str) -> Option<Actor> {
+pub fn rider(host: &dyn Game, entity: u32, kind: &str) -> Option<Actor> {
     let entity = i32::try_from(entity).ok()?;
     (kind == PLAYER_KIND)
         .then(|| listed(host, |p| p.entity_id == entity))
@@ -105,7 +106,7 @@ pub fn rider(host: &dyn Host, entity: u32, kind: &str) -> Option<Actor> {
 
 /// The first check the player fails cancels the action, with the "Needs" line; exempt players pass all.
 pub(crate) fn guard(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     actor: &Actor,
     checks: &[(TargetKind, &str, Action)],
 ) -> Flow {
@@ -114,7 +115,7 @@ pub(crate) fn guard(
 
 /// [`guard`] for an item carrying these enchantments, whose locks add to the item checks'.
 fn guard_enchanted(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     actor: &Actor,
     checks: &[(TargetKind, &str, Action)],
     enchanted: &[(String, u32)],
@@ -142,7 +143,7 @@ struct Refusal {
 
 /// The first requirement the player does not meet.
 fn first_unmet(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     player: u128,
     checks: &[(TargetKind, &str, Action)],
     enchanted: &[(String, u32)],
@@ -202,7 +203,7 @@ static LAST_REFUSAL: Mutex<BTreeMap<u128, u64>> = Mutex::new(BTreeMap::new());
 
 /// Tells the player what they need, at most once per `lock_message_cooldown_ticks`: the action-bar line, and a
 /// message their client answers with a sound.
-fn refuse(host: &mut dyn Host, player: u128, refusal: &Refusal) {
+fn refuse(host: &mut dyn Game, player: u128, refusal: &Refusal) {
     let (defs, unmet) = (&refusal.defs, &refusal.unmet);
     let now = queue::now();
     let cooldown = u64::from(defs.settings.lock_message_cooldown_ticks);
@@ -242,7 +243,7 @@ fn refuse(host: &mut dyn Host, player: u128, refusal: &Refusal) {
 /// Using an item in the air. A right-click that puts on armor the player may not wear is let through and the piece
 /// sent back to the hand from the tick, as a real move: refusing the use would leave the client showing the armor
 /// it already put on, since the server does not correct a refused use.
-pub fn on_use_item(host: &mut dyn Host, actor: &Actor, item: &str) -> Flow {
+pub fn on_use_item(host: &mut dyn Game, actor: &Actor, item: &str) -> Flow {
     let enchanted = in_hand_enchantments(host, actor.player, item);
     let flow = guard_enchanted(
         host,
@@ -268,7 +269,7 @@ pub fn on_use_item(host: &mut dyn Host, actor: &Actor, item: &str) -> Flow {
 /// Using an item on a block: the item's use, and placing it when it is a block that a lock covers. A refused one
 /// has its hand sent to the client again: the client already placed the block and took it from the stack, and the
 /// server corrects the block but not the stack.
-pub fn on_use_item_on(host: &mut dyn Host, actor: &Actor, item: &str) -> Flow {
+pub fn on_use_item_on(host: &mut dyn Game, actor: &Actor, item: &str) -> Flow {
     let enchanted = in_hand_enchantments(host, actor.player, item);
     let flow = guard_enchanted(
         host,
@@ -298,7 +299,7 @@ static TO_RESEND: Mutex<Vec<(u128, u32, usize)>> = Mutex::new(Vec::new());
 static LIFTED: Mutex<Vec<(u128, u32, usize, ItemStack)>> = Mutex::new(Vec::new());
 
 /// The stack in a slot of the player's (`Player` numbering).
-fn stack_at(host: &dyn Host, player: u128, slot: usize) -> Option<ItemStack> {
+fn stack_at(host: &dyn Game, player: u128, slot: usize) -> Option<ItemStack> {
     if slot == OFF_HAND {
         host.player_equipment(player, EquipmentSlot::OffHand)
     } else {
@@ -310,7 +311,7 @@ fn stack_at(host: &dyn Host, player: u128, slot: usize) -> Option<ItemStack> {
 /// since it last did, and a refused use changes nothing on the server, so the stack is lifted out of the hand for
 /// one tick (the empty slot is sent) and put back the next (the real stack is sent). Each tick first puts back
 /// what an earlier tick lifted, then lifts what was refused since.
-pub fn resend_hands(host: &mut dyn Host) {
+pub fn resend_hands(host: &mut dyn Game) {
     let lifted = std::mem::take(&mut *lock(&LIFTED));
     for (player, entity, slot, stack) in lifted {
         if let Err(stack) = put_back(host, player, entity, slot, stack) {
@@ -339,7 +340,7 @@ pub fn resend_hands(host: &mut dyn Host) {
 /// Puts a lifted stack back in its slot; when the player filled the slot meanwhile, in their first free slot, else
 /// at their feet. Gives it back when none of these can be done, to be tried again.
 fn put_back(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     player: u128,
     entity: u32,
     slot: usize,
@@ -369,7 +370,7 @@ fn put_back(
 }
 
 /// The enchantments of the stack the player holds that is this item: the main hand's, else the off hand's.
-fn in_hand_enchantments(host: &dyn Host, player: u128, item: &str) -> Vec<(String, u32)> {
+fn in_hand_enchantments(host: &dyn Game, player: u128, item: &str) -> Vec<(String, u32)> {
     let main = host.held_stack(player).filter(|stack| &*stack.item == item);
     let stack = main.or_else(|| {
         host.player_equipment(player, EquipmentSlot::OffHand)
@@ -392,7 +393,7 @@ fn enchantments_of(stack: &ItemStack) -> Vec<(String, u32)> {
 /// Whether the player may wear the stack outside the game's own slots (another mod's accessory slot): its item's
 /// `equip` locks and those its enchantments bring. With `tell`, a refusal gets the usual warning.
 pub(crate) fn may_wear_stack(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     actor: &Actor,
     stack: &ItemStack,
     tell: bool,
@@ -410,7 +411,7 @@ pub(crate) fn may_wear_stack(
 }
 
 /// A blow with what the main hand holds.
-pub fn on_attack(host: &mut dyn Host, actor: &Actor, main_hand: Option<&str>) -> Flow {
+pub fn on_attack(host: &mut dyn Game, actor: &Actor, main_hand: Option<&str>) -> Flow {
     main_hand.map_or(Flow::Continue, |item| {
         let enchanted = in_hand_enchantments(host, actor.player, item);
         guard_enchanted(
@@ -423,7 +424,7 @@ pub fn on_attack(host: &mut dyn Host, actor: &Actor, main_hand: Option<&str>) ->
 }
 
 /// Breaking a block with what the main hand holds.
-pub fn on_destroy(host: &mut dyn Host, actor: &Actor, main_hand: Option<&str>) -> Flow {
+pub fn on_destroy(host: &mut dyn Game, actor: &Actor, main_hand: Option<&str>) -> Flow {
     main_hand.map_or(Flow::Continue, |item| {
         let enchanted = in_hand_enchantments(host, actor.player, item);
         guard_enchanted(
@@ -436,7 +437,7 @@ pub fn on_destroy(host: &mut dyn Host, actor: &Actor, main_hand: Option<&str>) -
 }
 
 /// Getting on a vehicle; getting off is never refused.
-pub fn on_mount(host: &mut dyn Host, actor: &Actor, vehicle: &str, mounting: bool) -> Flow {
+pub fn on_mount(host: &mut dyn Game, actor: &Actor, vehicle: &str, mounting: bool) -> Flow {
     if !mounting {
         return Flow::Continue;
     }
@@ -444,14 +445,14 @@ pub fn on_mount(host: &mut dyn Host, actor: &Actor, vehicle: &str, mounting: boo
 }
 
 /// Right-clicking an entity: the entity's own lock, then the use of what is in hand (wolf or horse armor).
-pub fn on_interact(host: &mut dyn Host, actor: &Actor, target: &str, held: Option<&str>) -> Flow {
+pub fn on_interact(host: &mut dyn Game, actor: &Actor, target: &str, held: Option<&str>) -> Flow {
     let mut checks = vec![(TargetKind::Entity, target, Action::Interact)];
     checks.extend(held.map(|item| (TargetKind::Item, item, Action::Use)));
     guard(host, actor, &checks)
 }
 
 /// One of the game's menus about to open; `block` is the block it belongs to, none for a villager or a mount.
-pub fn on_container(host: &mut dyn Host, actor: &Actor, block: Option<&str>) -> Flow {
+pub fn on_container(host: &mut dyn Game, actor: &Actor, block: Option<&str>) -> Flow {
     block.map_or(Flow::Continue, |block| {
         guard(host, actor, &[(TargetKind::Block, block, Action::Open)])
     })
@@ -459,7 +460,7 @@ pub fn on_container(host: &mut dyn Host, actor: &Actor, block: Option<&str>) -> 
 
 /// An equipment slot took another item: the main hand resyncs attributes (the dig lock follows it); a worn item the
 /// player may not wear comes off on the tick.
-pub fn on_equip(host: &mut dyn Host, actor: &Actor, slot: &str, item: Option<&str>) {
+pub fn on_equip(host: &mut dyn Game, actor: &Actor, slot: &str, item: Option<&str>) {
     let Some(slot) = slot_named(slot) else { return };
     if slot == EquipmentSlot::MainHand {
         effects::note_main_hand(actor.player, item, actor.exempt);
@@ -533,7 +534,7 @@ fn placed_from_cursor(player: u128) -> bool {
 /// equipment slot cannot be judged here (the server does not say what the cursor holds); it is noted, and
 /// `on_equip` sends the item back to the cursor.
 pub fn on_inventory_click(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     actor: &Actor,
     window: i32,
     slot: i32,
@@ -567,7 +568,7 @@ pub fn on_inventory_click(
 }
 
 /// The item in a window slot of the player's main inventory or hotbar.
-fn carried_at(host: &dyn Host, player: u128, window_slot: i32) -> Option<String> {
+fn carried_at(host: &dyn Game, player: u128, window_slot: i32) -> Option<String> {
     let index = if WINDOW_MAIN.contains(&window_slot) {
         window_slot
     } else if WINDOW_HOTBAR.contains(&window_slot) {
@@ -587,7 +588,7 @@ fn carried_at(host: &dyn Host, player: u128, window_slot: i32) -> Option<String>
 
 /// Whether a shift-click would put the item on: the first of the settings' `equip_slots` rules that picks it names
 /// a worn slot, and that slot is empty.
-fn equips_into_empty_slot(host: &dyn Host, player: u128, item: &str) -> bool {
+fn equips_into_empty_slot(host: &dyn Game, player: u128, item: &str) -> bool {
     let facts = HostFacts(host);
     let rules = current()
         .map(|data| data.defs.settings.equip_slots.clone())
@@ -606,7 +607,7 @@ fn equips_into_empty_slot(host: &dyn Host, player: u128, item: &str) -> bool {
 }
 
 /// The swap-hands key: refused when the main hand holds something the player may not wear in the off hand.
-pub fn on_swap_hands(host: &mut dyn Host, actor: &Actor) -> Flow {
+pub fn on_swap_hands(host: &mut dyn Game, actor: &Actor) -> Flow {
     match host.held_stack(actor.player) {
         Some(held) => guard(
             host,
@@ -631,7 +632,7 @@ fn slot_named(name: &str) -> Option<EquipmentSlot> {
 }
 
 /// The tick's part of enforcement: an equipment check after login or reload, and taking a worn item off.
-pub fn run_job(host: &mut dyn Host, job: Job) {
+pub fn run_job(host: &mut dyn Game, job: Job) {
     match job {
         Job::CheckEquipment(player) => match listed(host, |p| p.uuid == player) {
             Some(actor) => check_equipment(host, &actor),
@@ -650,7 +651,7 @@ pub fn run_job(host: &mut dyn Host, job: Job) {
 }
 
 /// Takes off every worn item the player may not wear, into their inventory, telling them once.
-pub fn check_equipment(host: &mut dyn Host, actor: &Actor) {
+pub fn check_equipment(host: &mut dyn Game, actor: &Actor) {
     let main_hand = host.held_stack(actor.player);
     effects::note_main_hand(
         actor.player,
@@ -691,7 +692,7 @@ pub(crate) fn inventory_index(slot: EquipmentSlot) -> Option<usize> {
 /// Takes the item in the slot off when the player still may not wear it: to `to` first, else into their
 /// inventory, else dropped at their feet, else (the world refuses the drop) left on, so it is never lost. Only the
 /// typed inventory helpers are used: `give_stack` cannot reach a single-player world's owner from the server tick.
-fn unequip(host: &mut dyn Host, player: u128, entity: u32, slot: EquipmentSlot, to: Return) {
+fn unequip(host: &mut dyn Game, player: u128, entity: u32, slot: EquipmentSlot, to: Return) {
     let Some(index) = inventory_index(slot) else {
         return;
     };
@@ -771,7 +772,7 @@ fn unequip(host: &mut dyn Host, player: u128, entity: u32, slot: EquipmentSlot, 
 
 /// Swaps two of the player's slots holding `a` and `b`, undoing the first write when the other slot changed.
 fn swap(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     player: u128,
     at_a: (NativeInventoryKind, usize),
     at_b: (NativeInventoryKind, usize),
@@ -797,7 +798,7 @@ fn swap(
 /// Moves the stack from one of the player's slots to an empty one: the new slot is filled first, then the old one
 /// emptied, and the fill undone when the old slot changed meanwhile.
 fn relocate(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     player: u128,
     from: (NativeInventoryKind, usize),
     to: (NativeInventoryKind, usize),
@@ -820,7 +821,7 @@ fn relocate(
 }
 
 /// Drops the stack at the entity's feet, as it is (enchantments and all); gives it back when it cannot.
-fn drop_at(host: &mut dyn Host, entity: EntityRef, stack: ItemStack) -> Result<(), ItemStack> {
+fn drop_at(host: &mut dyn Game, entity: EntityRef, stack: ItemStack) -> Result<(), ItemStack> {
     let (Some(level), Some(pos)) = (host.entity_level(entity), host.entity_position(entity)) else {
         return Err(stack);
     };
@@ -854,7 +855,7 @@ fn drop_at(host: &mut dyn Host, entity: EntityRef, stack: ItemStack) -> Result<(
 
 /// Forgets what this module keeps for the running world, as the server stops.
 /// A player left: what was lifted out of their hand goes back at once, into their saved inventory.
-pub fn on_logged_out(host: &mut dyn Host, player: u128) {
+pub fn on_logged_out(host: &mut dyn Game, player: u128) {
     lock(&TO_RESEND).retain(|(p, ..)| *p != player);
     let lifted = std::mem::take(&mut *lock(&LIFTED));
     for (p, entity, slot, stack) in lifted {
@@ -882,7 +883,7 @@ pub(crate) fn reset() {
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::{EquipmentSlot, Flow, ItemStack, Tag};
+    use crate::game::{EquipmentSlot, Flow, ItemStack, Tag};
     use serde_json::{Value, json};
     use skills_core::defs::Settings;
     use skills_core::progress::{PlayerState, SkillProgress};
@@ -903,7 +904,6 @@ mod tests {
     fn enchanted(item: &str, enchantment: &str, level: u32) -> ItemStack {
         let mut stack = stack(item);
         stack
-            .data_mut()
             .enchantments
             .push((enchantment.into(), level));
         stack
@@ -985,7 +985,7 @@ mod tests {
             item: item.into(),
             count: 1,
             damage: 0,
-            extra: None,
+            ..ItemStack::default()
         }
     }
 

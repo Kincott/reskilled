@@ -1,7 +1,7 @@
 //! The options' choices: the player's display settings and the server's rules, each with its name, value in words,
 //! what it does, and the next value a click picks.
 
-use horizon_client::mod_api::Text;
+use crate::game::Text;
 
 use skills_core::rules::{CostUnit, Progression, Rules, Sharing};
 
@@ -303,6 +303,7 @@ impl RuleChoice {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::game::TextExt;
     use crate::client::cache::SETTINGS_FILE;
     use crate::test_host::{TestHost, exclusive};
 

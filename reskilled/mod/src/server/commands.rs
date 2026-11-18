@@ -1,6 +1,7 @@
 //! The `/skills` command: a text view and the same requests as the screen, plus operator commands.
 
-use horizon_client::mod_api::{Host, NativeCommand, NativeServerPlayer, Text};
+use crate::game::TextExt;
+use crate::game::{Game, NativeCommand, NativeServerPlayer, Text};
 use skills_core::progress::{PlayerState, Request, level, points_available, raise_cost};
 use skills_core::registry::Defs;
 use skills_core::wire::ToClient;
@@ -71,7 +72,7 @@ pub fn register(commands: &mut Vec<NativeCommand>) {
 }
 
 /// Runs a `/skills` line (without its slash) and answers the source; false when the line is another command.
-pub fn run_command(host: &mut dyn Host, source: &Source, line: &str) -> bool {
+pub fn run_command(host: &mut dyn Game, source: &Source, line: &str) -> bool {
     let mut words = line.split_whitespace();
     if words.next() != Some(COMMAND) {
         return false;
@@ -121,7 +122,7 @@ pub fn run_command(host: &mut dyn Host, source: &Source, line: &str) -> bool {
 
 /// The commands a player runs on themself.
 fn for_player(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     defs: &Defs,
     player: u128,
     xp_levels: u32,
@@ -171,7 +172,7 @@ fn ask(player: u128, xp_levels: u32, request: Request) -> Vec<Text> {
 }
 
 /// `/skills`: XP levels and focus, then each skill's level, raise cost and perk points.
-fn summary(host: &mut dyn Host, defs: &Defs, player: u128, xp_levels: u32) -> Vec<Text> {
+fn summary(host: &mut dyn Game, defs: &Defs, player: u128, xp_levels: u32) -> Vec<Text> {
     let Ok(state) = state_of(host, player) else {
         return vec![say(&UNAVAILABLE, &[])];
     };
@@ -209,7 +210,7 @@ type Change = Result<(PlayerState, Text), Text>;
 
 /// Runs an operator change on the named online player, saves it and resyncs their attributes.
 fn operate(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     defs: &Defs,
     name: &str,
     change: impl FnOnce(PlayerState, &Defs, &str) -> Change,
@@ -299,9 +300,8 @@ fn full_id(arg: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::{
-        NativeCommand, dispatch_player_logged_in, dispatch_register_commands,
-    };
+    use crate::game::{NativeCommand};
+use crate::test_host::dispatch::{dispatch_player_logged_in, dispatch_register_commands};
     use serde_json::json;
     use skills_core::progress::{PlayerState, SkillProgress, level, points_available};
     use skills_core::wire::ToClient;

@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{LazyLock, Mutex};
 
-use horizon_client::mod_api::{Holder, Host, ItemStack};
+use crate::game::{Holder, Game, ItemStack};
 use serde::{Deserialize, Serialize};
 use skills_core::defs::Action;
 use skills_core::locks::{Requirements, enchantment_requirements};
@@ -106,7 +106,7 @@ pub enum Corner {
 
 impl ClientSettings {
     /// Writes the settings to the config folder, keeping them for the next game; a failure is logged.
-    pub fn save(&self, host: &dyn Host) {
+    pub fn save(&self, host: &dyn Game) {
         let Ok(dir) = host.config_dir() else {
             return;
         };
@@ -118,7 +118,7 @@ impl ClientSettings {
     }
 
     /// The settings file, or the defaults when it is missing or broken (logged).
-    pub fn load(host: &dyn Host) -> Self {
+    pub fn load(host: &dyn Game) -> Self {
         let Ok(dir) = host.config_dir() else {
             return Self::default();
         };
@@ -313,7 +313,7 @@ pub fn with<R>(f: impl FnOnce(&mut ClientCache) -> R) -> R {
 }
 
 /// A message from the server.
-pub fn on_message(host: &mut dyn Host, channel: &str, data: &[u8]) {
+pub fn on_message(host: &mut dyn Game, channel: &str, data: &[u8]) {
     if channel == DEFS_CHANNEL {
         let Ok(chunk) = serde_json::from_slice::<DefsChunk>(data) else {
             log::warn!("Reskilled got a definitions message it cannot read");
@@ -392,7 +392,7 @@ pub fn on_message(host: &mut dyn Host, channel: &str, data: &[u8]) {
 
 /// Each client tick: settings once, this player's synced state, and one request for the requirements of items
 /// tooltips missed or the inventory holds.
-pub fn on_tick(host: &mut dyn Host) {
+pub fn on_tick(host: &mut dyn Game) {
     if !host.window() {
         return;
     }
@@ -480,10 +480,8 @@ pub(crate) fn reset() {
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::{
-        Holder, Host, ItemStack, dispatch_client_disconnecting, dispatch_net_from_server,
-        dispatch_tick,
-    };
+    use crate::game::{Holder, Game, ItemStack};
+use crate::test_host::dispatch::{dispatch_client_disconnecting, dispatch_net_from_server, dispatch_tick};
     use skills_core::defs::{Action, SkillDef};
     use skills_core::locks::Requirements;
     use skills_core::progress::{PlayerState, Request, SkillProgress};
@@ -906,7 +904,7 @@ mod tests {
             },
         );
         STATE
-            .set(host as &mut dyn Host, Holder::Player(ME), state)
+            .set(host as &mut dyn Game, Holder::Player(ME), state)
             .unwrap();
         dispatch_tick(host, &mods());
     }
@@ -1014,7 +1012,7 @@ mod tests {
                     item: format!("minecraft:item_{n:03}").into(),
                     count: 1,
                     damage: 0,
-                    extra: None,
+                    ..ItemStack::default()
                 })
             })
             .chain([None])
@@ -1066,7 +1064,7 @@ mod tests {
         );
         STATE
             .set(
-                &mut host as &mut dyn Host,
+                &mut host as &mut dyn Game,
                 Holder::Player(ME),
                 state.clone(),
             )

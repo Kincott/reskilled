@@ -5,10 +5,8 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use horizon_client::mod_api::{
-    Host, HudBatch, ItemStack, Text, dispatch_gui_render_post, dispatch_item_decorations,
-    dispatch_tooltip,
-};
+use crate::game::{Game, HudBatch, ItemStack, Text, TextExt};
+use crate::test_host::dispatch::{dispatch_gui_render_post, dispatch_item_decorations, dispatch_tooltip};
 use skills_core::defs::{Action, DefKind};
 use skills_core::locks::Requirements;
 use skills_core::progress::{PlayerState, SkillProgress};
@@ -361,7 +359,7 @@ fn the_warning_the_badge_and_the_item_tooltip_draw() {
         item: item.into(),
         count: 1,
         damage: 0,
-        extra: None,
+        ..ItemStack::default()
     };
     let mut batch = HudBatch::new(USUAL);
 

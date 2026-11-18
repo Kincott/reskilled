@@ -1,7 +1,7 @@
 //! The hotkey that opens the skills screen: K by default, rebindable as the mod's key `open`
 //! (`key.reskilled.open` in `horizon-mods.txt`).
 
-use horizon_client::mod_api::Host;
+use crate::game::Game;
 
 use crate::MOD_ID;
 
@@ -12,7 +12,7 @@ pub const DEFAULT_OPEN_KEY: &str = "key.keyboard.k";
 
 /// The bound key going down opens the screen while the world is played (no other screen over it), and closes it
 /// while it is the one open.
-pub fn on_key(host: &mut dyn Host, key: &str, pressed: bool) {
+pub fn on_key(host: &mut dyn Game, key: &str, pressed: bool) {
     if !pressed || key != host.mod_key(MOD_ID, OPEN_KEY, DEFAULT_OPEN_KEY) {
         return;
     }
@@ -25,7 +25,7 @@ pub fn on_key(host: &mut dyn Host, key: &str, pressed: bool) {
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::dispatch_key;
+    use crate::test_host::dispatch::dispatch_key;
 
     use super::*;
     use crate::MOD_ID;

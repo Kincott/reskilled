@@ -1,7 +1,7 @@
 //! The mod's look, shared by its screen, its lock warning and its item badge: colours, panels, bars, buttons and
 //! small pixel pictures. Everything is drawn with the host's fills and text, so no texture has to load.
 
-use horizon_client::mod_api::{Host, HudBatch};
+use crate::game::{Game, HudBatch};
 
 use super::layout::Rect;
 
@@ -53,12 +53,12 @@ fn button_colours(look: Look, hover: bool) -> (u32, u32, u32) {
     }
 }
 
-pub fn fill(host: &dyn Host, batch: &mut HudBatch, rect: &Rect, argb: u32) {
+pub fn fill(host: &dyn Game, batch: &mut HudBatch, rect: &Rect, argb: u32) {
     host.fill(batch, rect.array(), argb);
 }
 
 /// A one-pixel edge just inside the rectangle.
-pub fn edge(host: &dyn Host, batch: &mut HudBatch, r: &Rect, argb: u32) {
+pub fn edge(host: &dyn Game, batch: &mut HudBatch, r: &Rect, argb: u32) {
     host.fill(batch, [r.x, r.y, r.w, 1.0], argb);
     host.fill(batch, [r.x, r.y + r.h - 1.0, r.w, 1.0], argb);
     host.fill(batch, [r.x, r.y + 1.0, 1.0, r.h - 2.0], argb);
@@ -66,7 +66,7 @@ pub fn edge(host: &dyn Host, batch: &mut HudBatch, r: &Rect, argb: u32) {
 }
 
 /// A lit top and left edge and a dark bottom and right edge just inside the rectangle, so it looks raised.
-fn bevel(host: &dyn Host, batch: &mut HudBatch, r: &Rect, light: u32, dark: u32) {
+fn bevel(host: &dyn Game, batch: &mut HudBatch, r: &Rect, light: u32, dark: u32) {
     host.fill(batch, [r.x, r.y, r.w, 1.0], light);
     host.fill(batch, [r.x, r.y + 1.0, 1.0, r.h - 1.0], light);
     host.fill(batch, [r.x + 1.0, r.y + r.h - 1.0, r.w - 1.0, 1.0], dark);
@@ -74,7 +74,7 @@ fn bevel(host: &dyn Host, batch: &mut HudBatch, r: &Rect, light: u32, dark: u32)
 }
 
 /// A sunken square for an icon.
-pub fn slot(host: &dyn Host, batch: &mut HudBatch, r: &Rect) {
+pub fn slot(host: &dyn Game, batch: &mut HudBatch, r: &Rect) {
     fill(host, batch, r, INSET);
     bevel(host, batch, r, OUTLINE, CARD_EDGE);
 }
@@ -94,7 +94,7 @@ pub const CONTAINER_SLOT: f32 = 18.0;
 
 /// A panel drawn as the game's container windows are: light grey, a black outline with cut corners, a white bevel
 /// at the top and left and a dark one at the bottom and right.
-pub fn container_panel(host: &dyn Host, batch: &mut HudBatch, r: &Rect) {
+pub fn container_panel(host: &dyn Game, batch: &mut HudBatch, r: &Rect) {
     let Rect { x, y, w, h } = *r;
     for (rect, argb) in [
         ([x + 1.0, y, w - 2.0, 1.0], CONTAINER_OUTLINE),
@@ -112,7 +112,7 @@ pub fn container_panel(host: &dyn Host, batch: &mut HudBatch, r: &Rect) {
 }
 
 /// An 18 by 18 item slot as the game draws one at `at`.
-pub fn container_slot(host: &dyn Host, batch: &mut HudBatch, at: [f32; 2]) {
+pub fn container_slot(host: &dyn Game, batch: &mut HudBatch, at: [f32; 2]) {
     let [x, y] = at;
     let side = CONTAINER_SLOT;
     host.fill(batch, [x, y, side - 1.0, 1.0], SLOT_DARK);
@@ -131,7 +131,7 @@ pub fn container_slot(host: &dyn Host, batch: &mut HudBatch, at: [f32; 2]) {
 }
 
 /// The game's light over a hovered slot at `at`, drawn over its item.
-pub fn container_slot_highlight(host: &dyn Host, batch: &mut HudBatch, at: [f32; 2]) {
+pub fn container_slot_highlight(host: &dyn Game, batch: &mut HudBatch, at: [f32; 2]) {
     let side = CONTAINER_SLOT;
     host.fill(
         batch,
@@ -141,7 +141,7 @@ pub fn container_slot_highlight(host: &dyn Host, batch: &mut HudBatch, at: [f32;
 }
 
 /// A progress bar filled to `part` of `whole`, gold once full.
-pub fn bar(host: &dyn Host, batch: &mut HudBatch, r: &Rect, part: u32, whole: u32) {
+pub fn bar(host: &dyn Game, batch: &mut HudBatch, r: &Rect, part: u32, whole: u32) {
     fill(host, batch, r, OUTLINE);
     let inner = r.shrunk(1.0);
     fill(host, batch, &inner, INSET);
@@ -156,7 +156,7 @@ pub fn bar(host: &dyn Host, batch: &mut HudBatch, r: &Rect, part: u32, whole: u3
 
 /// A raised button with its label centred.
 pub fn button(
-    host: &dyn Host,
+    host: &dyn Game,
     batch: &mut HudBatch,
     r: &Rect,
     label: &str,
@@ -174,19 +174,19 @@ pub fn button(
 }
 
 /// Text centred in the rectangle, both ways.
-pub fn text_centred(host: &dyn Host, batch: &mut HudBatch, text: &str, r: &Rect, rgb: u32) {
+pub fn text_centred(host: &dyn Game, batch: &mut HudBatch, text: &str, r: &Rect, rgb: u32) {
     let x = r.x + ((r.w - host.text_width(text)) / 2.0).round();
     let y = r.y + ((r.h - GLYPH) / 2.0).round();
     host.text(batch, text, [x, y], rgb, true);
 }
 
 /// Text ending at `right`.
-pub fn text_right(host: &dyn Host, batch: &mut HudBatch, text: &str, right: f32, y: f32, rgb: u32) {
+pub fn text_right(host: &dyn Game, batch: &mut HudBatch, text: &str, right: f32, y: f32, rgb: u32) {
     host.text(batch, text, [right - host.text_width(text), y], rgb, true);
 }
 
 /// The text, cut with an ellipsis when it is wider than `width`.
-pub fn fitted(host: &dyn Host, text: &str, width: f32) -> String {
+pub fn fitted(host: &dyn Game, text: &str, width: f32) -> String {
     if host.text_width(text) <= width {
         return text.to_string();
     }
@@ -198,7 +198,7 @@ pub fn fitted(host: &dyn Host, text: &str, width: f32) -> String {
 }
 
 /// The text broken into lines no wider than `width`, at spaces.
-pub fn wrapped(host: &dyn Host, text: &str, width: f32) -> Vec<String> {
+pub fn wrapped(host: &dyn Game, text: &str, width: f32) -> Vec<String> {
     let mut lines: Vec<String> = Vec::new();
     for word in text.split_whitespace() {
         match lines.last_mut() {
@@ -233,14 +233,14 @@ fn padlock_colour(pixel: u8) -> Option<u32> {
 }
 
 /// Draws the padlock with its top left at `at`.
-pub fn padlock(host: &dyn Host, batch: &mut HudBatch, at: [f32; 2]) {
+pub fn padlock(host: &dyn Game, batch: &mut HudBatch, at: [f32; 2]) {
     pixel_art(host, batch, at, &PADLOCK, padlock_colour);
 }
 
 /// Draws pixel art from rows of letters with its top left at `at`, one fill for each run of a colour; `colour`
 /// names each letter's colour, none for a clear pixel.
 pub(crate) fn pixel_art(
-    host: &dyn Host,
+    host: &dyn Game,
     batch: &mut HudBatch,
     at: [f32; 2],
     rows: &[&str],
@@ -284,7 +284,7 @@ const ARROW_OFF_SHADE: u32 = 0xFF5A_606C;
 const ARROW_OFF_EDGE: u32 = 0xFF15_171C;
 
 /// Draws the level-up arrow with its top left at `at`, bright when `lit`.
-pub fn arrow(host: &dyn Host, batch: &mut HudBatch, at: [f32; 2], lit: bool) {
+pub fn arrow(host: &dyn Game, batch: &mut HudBatch, at: [f32; 2], lit: bool) {
     let colours = if lit {
         [ARROW, ARROW_SHADE, ARROW_EDGE]
     } else {
@@ -300,7 +300,7 @@ pub fn arrow(host: &dyn Host, batch: &mut HudBatch, at: [f32; 2], lit: bool) {
 
 /// A raised button showing the level-up arrow before its label, both centred.
 pub fn arrow_button(
-    host: &dyn Host,
+    host: &dyn Game,
     batch: &mut HudBatch,
     r: &Rect,
     label: &str,
@@ -329,7 +329,7 @@ const GEAR: [&str; 8] = [
 ];
 
 /// Draws the settings gear with its top left at `at`.
-pub fn gear(host: &dyn Host, batch: &mut HudBatch, at: [f32; 2], argb: u32) {
+pub fn gear(host: &dyn Game, batch: &mut HudBatch, at: [f32; 2], argb: u32) {
     for (row, pixels) in GEAR.iter().enumerate() {
         for (col, pixel) in pixels.bytes().enumerate() {
             if pixel == b'O' {
@@ -358,7 +358,7 @@ pub const CROWN_SIZE: [f32; 2] = [9.0, 7.0];
 pub const CROWN: u32 = 0xFFFF_D23C;
 
 /// Draws the mastery crown with its top left at `at`.
-pub fn crown(host: &dyn Host, batch: &mut HudBatch, at: [f32; 2]) {
+pub fn crown(host: &dyn Game, batch: &mut HudBatch, at: [f32; 2]) {
     pixel_art(host, batch, at, &CROWN_ART, |pixel| match pixel {
         b'O' => Some(0xFF4A_3206),
         b'Y' => Some(CROWN),
@@ -374,7 +374,7 @@ const STONE_TILE: f32 = 16.0;
 const STONE_SHADE: u32 = 0x9E0B_0C10;
 
 /// Fills `r` with vanilla's stone advancement backdrop, darkened; tiles at its right and bottom edge are cut.
-pub fn stone(host: &dyn Host, batch: &mut HudBatch, r: &Rect) {
+pub fn stone(host: &dyn Game, batch: &mut HudBatch, r: &Rect) {
     let mut y = r.y;
     while y < r.y + r.h {
         let h = STONE_TILE.min(r.y + r.h - y);
@@ -391,7 +391,7 @@ pub fn stone(host: &dyn Host, batch: &mut HudBatch, r: &Rect) {
 const PLAQUE: u32 = 0xFF4A_3A1B;
 
 /// A raised gold plaque, for a label of honour.
-pub fn plaque(host: &dyn Host, batch: &mut HudBatch, r: &Rect) {
+pub fn plaque(host: &dyn Game, batch: &mut HudBatch, r: &Rect) {
     fill(host, batch, r, OUTLINE);
     let inner = r.shrunk(1.0);
     fill(host, batch, &inner, PLAQUE);

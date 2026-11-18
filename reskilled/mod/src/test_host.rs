@@ -1,16 +1,18 @@
-//! A `Host` double for the server hooks' tests, a log capture, and a lock that runs those tests one at a time
+//! A `Game` double for the server hooks' tests, a log capture, and a lock that runs those tests one at a time
 //! (the mod's server state is process-wide, as Horizon's trait mods are).
 
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
+use crate::game::TextExt;
 use crate::server::enforce::inventory_index;
-use horizon_client::mod_api::{
-    AttachmentResult, Attachments, Compound, EntityRef, EquipmentSlot, Holder, Hooks, Host,
+use crate::game::{
+    AttachmentResult, Compound, EntityRef, EquipmentSlot, Holder, Game,
     HudBatch, ItemStack, LegacyRandom, LevelRef, NativeBlockReadError, NativeClientState,
-    NativeInventoryError, NativeInventoryKind, NativeWorldEpoch, Text,
+    NativeInventoryError, NativeInventoryKind, Text,
 };
+use mod_api::{AttachmentForm, AttachmentStore, AttachmentValue, Attachments};
 
 /// Records what the server sends and answers the tag helpers from its tables.
 #[derive(Default)]
@@ -104,15 +106,15 @@ pub struct TestHost {
     /// The blocks of the overworld the server sees, by position, each with its properties.
     pub blocks: HashMap<[i32; 3], (String, Properties)>,
     /// Potion effects given, by player.
-    pub effects_given: Vec<(u128, horizon_client::mod_api::NativeEffect)>,
+    pub effects_given: Vec<(u128, crate::game::NativeEffect)>,
     /// The effects the player has now, as `effects` reads them.
-    pub active_effects: Vec<horizon_client::mod_api::NativeEffect>,
+    pub active_effects: Vec<crate::game::NativeEffect>,
     /// Health set through `set_player_status`, by player.
     pub health_set: Vec<(u128, f32)>,
     /// Items `item_from_snbt` does not know.
     pub unknown_items: Vec<String>,
     /// Blocks set through `set_block`: dimension, position, state.
-    pub blocks_set: Vec<(String, [i32; 3], horizon_client::mod_api::BlockStateId)>,
+    pub blocks_set: Vec<(String, [i32; 3], crate::game::BlockStateId)>,
     /// Each block's default state, as `default_state` gives it.
     pub default_states: HashMap<String, u32>,
 }
@@ -168,10 +170,7 @@ pub enum Paint {
 
 /// A line's parts with their colours.
 pub fn spans_of(line: &Text) -> Vec<(String, Option<u32>)> {
-    line.spans
-        .iter()
-        .map(|span| (span.text.clone(), span.style.color))
-        .collect()
+    line.spans()
 }
 
 /// Vanilla's default font advances for the printable ASCII characters from the space on, in GUI pixels, so text
@@ -188,11 +187,54 @@ pub const PLAYER_POSITION: [f64; 3] = [1.5, 64.0, -2.5];
 pub const OVERWORLD: &str = "minecraft:overworld";
 /// The id a summoned item entity gets.
 pub const SUMMONED_ID: u32 = 900;
-const EPOCH: u64 = 1;
 
-impl Host for TestHost {
-    fn attachments(&mut self, holder: Holder) -> AttachmentResult<&mut Attachments> {
-        Ok(self.attachments.entry(holder).or_default())
+impl Game for TestHost {
+    fn attachment_holds(&mut self, holder: Holder, namespace: &str, name: &str) -> AttachmentResult<bool> {
+        self.attachments.entry(holder).or_default().holds(holder, namespace, name)
+    }
+    fn attachment_decoded(
+        &mut self,
+        holder: Holder,
+        namespace: &str,
+        name: &str,
+    ) -> AttachmentResult<Option<AttachmentValue>> {
+        self.attachments.entry(holder).or_default().decoded(holder, namespace, name)
+    }
+    fn attachment_saved(
+        &mut self,
+        holder: Holder,
+        namespace: &str,
+        name: &str,
+    ) -> AttachmentResult<Option<Compound>> {
+        self.attachments.entry(holder).or_default().saved(holder, namespace, name)
+    }
+    fn attachment_store(
+        &mut self,
+        holder: Holder,
+        namespace: &str,
+        name: &str,
+        value: AttachmentValue,
+        form: AttachmentForm,
+    ) -> AttachmentResult<()> {
+        self.attachments
+            .entry(holder)
+            .or_default()
+            .store(holder, namespace, name, value, form)
+    }
+    fn attachment_discard(
+        &mut self,
+        holder: Holder,
+        namespace: &str,
+        name: &str,
+        sync: bool,
+    ) -> AttachmentResult<()> {
+        self.attachments
+            .entry(holder)
+            .or_default()
+            .discard(holder, namespace, name, sync)
+    }
+    fn attachment_queue_sync(&mut self, holder: Holder, namespace: &str, name: &str) -> AttachmentResult<()> {
+        self.attachments.entry(holder).or_default().queue_sync(holder, namespace, name)
     }
 
     fn net_send_to_player(
@@ -259,14 +301,11 @@ impl Host for TestHost {
     }
 
     fn entity(&self, id: u32) -> Option<EntityRef> {
-        Some(EntityRef::new(NativeWorldEpoch::new(EPOCH), id))
+        Some(EntityRef::new(id as i32))
     }
 
     fn entity_level(&self, _entity: EntityRef) -> Option<LevelRef> {
-        Some(LevelRef::new(
-            NativeWorldEpoch::new(EPOCH),
-            "minecraft:overworld",
-        ))
+        Some(LevelRef::new("minecraft:overworld"))
     }
 
     fn entity_position(&self, _entity: EntityRef) -> Option<[f64; 3]> {
@@ -347,9 +386,9 @@ impl Host for TestHost {
                 .any(|r| line.starts_with(r.as_str()))
     }
 
-    fn run_command_captured(&mut self, line: &str) -> horizon_client::mod_api::NativeCommandResult {
+    fn run_command_captured(&mut self, line: &str) -> crate::game::NativeCommandResult {
         let ran = self.run_command(line);
-        let mut result = horizon_client::mod_api::NativeCommandResult::default();
+        let mut result = crate::game::NativeCommandResult::default();
         result.ran = ran;
         result.result = i32::from(ran);
         if !ran {
@@ -359,11 +398,11 @@ impl Host for TestHost {
     }
 
     fn entity_uuid(&mut self, entity: EntityRef) -> Option<u128> {
-        self.entity_uuids.get(&entity.id()).copied()
+        self.entity_uuids.get(&(entity.id as u32)).copied()
     }
 
     fn level(&self, dimension: &str) -> Option<LevelRef> {
-        (dimension == OVERWORLD).then(|| LevelRef::new(NativeWorldEpoch::new(EPOCH), OVERWORLD))
+        (dimension == OVERWORLD).then(|| LevelRef::new(OVERWORLD))
     }
 
     fn level_block(&self, _level: LevelRef, pos: [i32; 3]) -> Option<String> {
@@ -378,7 +417,7 @@ impl Host for TestHost {
             .map(|(_, value)| value.clone())
     }
 
-    fn add_effect(&mut self, uuid: u128, effect: &horizon_client::mod_api::NativeEffect) -> bool {
+    fn add_effect(&mut self, uuid: u128, effect: &crate::game::NativeEffect) -> bool {
         self.effects_given.push((uuid, effect.clone()));
         self.active_effects.retain(|e| e.id != effect.id);
         self.active_effects.push(effect.clone());
@@ -407,7 +446,7 @@ impl Host for TestHost {
         (!self.unknown_items.iter().any(|unknown| unknown == id)).then(|| ItemStack::new(id, 1))
     }
 
-    fn effects(&self, _uuid: u128) -> Option<Vec<horizon_client::mod_api::NativeEffect>> {
+    fn effects(&self, _uuid: u128) -> Option<Vec<crate::game::NativeEffect>> {
         Some(self.active_effects.clone())
     }
 
@@ -421,17 +460,17 @@ impl Host for TestHost {
         &mut self,
         dimension: &str,
         pos: [i32; 3],
-        state: horizon_client::mod_api::BlockStateId,
+        state: crate::game::BlockStateId,
         _flags: i32,
     ) -> bool {
         self.blocks_set.push((dimension.to_string(), pos, state));
         true
     }
 
-    fn default_state(&self, block: &str) -> Option<horizon_client::mod_api::BlockStateId> {
+    fn default_state(&self, block: &str) -> Option<crate::game::BlockStateId> {
         self.default_states
             .get(block)
-            .map(|id| horizon_client::mod_api::BlockStateId(*id))
+            .map(|id| crate::game::BlockStateId(*id))
     }
 
     fn set_block_property(&mut self, pos: [i32; 3], key: &str, value: &str) -> bool {
@@ -482,7 +521,7 @@ impl Host for TestHost {
         state.eye_position = self.eye;
         state.gui_size = self.gui_size;
         if self.screen_up {
-            state.screen = horizon_client::mod_api::NativeScreenKind::Other;
+            state.screen = crate::game::NativeScreenKind::Other;
         }
         Some(state)
     }
@@ -596,11 +635,11 @@ impl Host for TestHost {
     }
 
     /// Players cannot be built in a test (`NativeServerPlayer` is `#[non_exhaustive]`): nobody is listed.
-    fn server_players(&self) -> Vec<horizon_client::mod_api::NativeServerPlayer> {
+    fn server_players(&self) -> Vec<crate::game::NativeServerPlayer> {
         Vec::new()
     }
 
-    fn acting_player(&self) -> Option<horizon_client::mod_api::NativeServerPlayer> {
+    fn acting_player(&self) -> Option<crate::game::NativeServerPlayer> {
         None
     }
 }
@@ -630,7 +669,7 @@ impl TestHost {
                 item: "minecraft:cobblestone".into(),
                 count: 64,
                 damage: 0,
-                extra: None,
+                ..ItemStack::default()
             });
         }
     }
@@ -682,9 +721,9 @@ impl TestHost {
     }
 }
 
-/// The mod, as the game's dispatch sees it.
-pub fn mods() -> [Box<dyn Hooks>; 1] {
-    [Box::new(crate::Mod)]
+/// The mod, as the tests' dispatch shims below take it (the shims call `crate::on` directly).
+pub fn mods() -> [(); 1] {
+    [()]
 }
 
 static SERIAL: Mutex<()> = Mutex::new(());
@@ -733,4 +772,189 @@ pub fn logged() -> Vec<String> {
         log::set_max_level(log::LevelFilter::Debug);
     }
     std::mem::take(&mut *LINES.lock().unwrap_or_else(PoisonError::into_inner))
+}
+
+/// The old hook dispatch, as the tests drive it: each shim makes the call the crate root's hook makes.
+pub mod dispatch {
+    use serde_json::{Map, Value};
+
+    use crate::game::{Game, HudBatch, ItemStack, NativeCommand, NativeReloadListener, Text};
+    use crate::on;
+
+    pub fn dispatch_add_server_reload_listeners(
+        _host: &mut dyn Game,
+        _mods: &[()],
+        listeners: &mut Vec<NativeReloadListener>,
+    ) {
+        on::add_server_reload_listeners(listeners);
+    }
+
+    pub fn dispatch_server_reload_listener_apply(
+        _host: &mut dyn Game,
+        _mods: &[()],
+        listener: &NativeReloadListener,
+        files: &[(String, Value)],
+    ) {
+        on::server_reload_listener_apply(listener, files);
+    }
+
+    pub fn dispatch_server_data_loaded(_host: &mut dyn Game, _mods: &[()], _reload: bool) {
+        on::server_data_loaded();
+    }
+
+    pub fn dispatch_modify_default_components(
+        _mods: &[()],
+        item: &str,
+        components: &mut Map<String, Value>,
+    ) {
+        on::modify_default_components(item, components);
+    }
+
+    pub fn dispatch_player_logged_in(_host: &mut dyn Game, _mods: &[()], player: u128, name: &str) {
+        on::player_logged_in(player, name);
+    }
+
+    pub fn dispatch_player_logged_out(host: &mut dyn Game, _mods: &[()], player: u128, _name: &str) {
+        on::player_logged_out(host, player);
+    }
+
+    pub fn dispatch_player_clone(
+        _host: &mut dyn Game,
+        _mods: &[()],
+        player: u128,
+        _name: &str,
+        was_death: bool,
+    ) {
+        on::player_clone(player, was_death);
+    }
+
+    pub fn dispatch_net_from_client(
+        host: &mut dyn Game,
+        _mods: &[()],
+        player: u128,
+        channel: &str,
+        data: &[u8],
+    ) {
+        on::net_from_client(host, player, channel, data);
+    }
+
+    pub fn dispatch_net_from_server(host: &mut dyn Game, _mods: &[()], channel: &str, data: &[u8]) {
+        on::net_from_server(host, channel, data);
+    }
+
+    pub fn dispatch_register_commands(
+        _host: &mut dyn Game,
+        _mods: &[()],
+        commands: &mut Vec<NativeCommand>,
+    ) {
+        on::register_commands(commands);
+    }
+
+    pub fn dispatch_player_xp_change(
+        _host: &mut dyn Game,
+        _mods: &[()],
+        player: u128,
+        _name: &str,
+        amount: &mut i32,
+        _cancel: &mut bool,
+    ) {
+        on::player_xp_change(player, amount);
+    }
+
+    pub fn dispatch_prepare_anvil(
+        _host: &mut dyn Game,
+        _mods: &[()],
+        player: u128,
+        _name: &str,
+        _pos: [i32; 3],
+        cost: &mut i32,
+        _result: &mut Option<ItemStack>,
+    ) {
+        on::anvil_cost(player, cost);
+    }
+
+    /// The old `living_incoming_damage` hook, which had no weapon (the weapon came through `_v2`).
+    #[allow(clippy::too_many_arguments)]
+    pub fn dispatch_living_incoming_damage(
+        _mods: &[()],
+        entity: i32,
+        _kind: &str,
+        damage_type: &str,
+        causing: i32,
+        _direct: i32,
+        amount: &mut f32,
+        _canceled: &mut bool,
+    ) {
+        on::living_incoming_damage(entity, damage_type, causing, None, amount);
+    }
+
+    pub fn dispatch_tick(host: &mut dyn Game, _mods: &[()]) {
+        on::tick(host);
+    }
+
+    pub fn dispatch_key(host: &mut dyn Game, _mods: &[()], key: &str, pressed: bool) {
+        on::key(host, key, pressed);
+    }
+
+    pub fn dispatch_living_entity_use_item_start(
+        host: &mut dyn Game,
+        _mods: &[()],
+        stack: &ItemStack,
+        entity: Option<i32>,
+        _hand: (),
+        _duration: &mut i32,
+        canceled: &mut bool,
+    ) {
+        if entity.is_none() && host.window() && on::own_use_start_locked(stack) {
+            *canceled = true;
+        }
+    }
+
+    pub fn dispatch_item_decorations(
+        host: &dyn Game,
+        _mods: &[()],
+        stack: &ItemStack,
+        x: f32,
+        y: f32,
+        batch: &mut HudBatch,
+    ) {
+        on::item_decorations(host, batch, stack, x, y);
+    }
+
+    pub fn dispatch_tooltip(
+        _host: &dyn Game,
+        _mods: &[()],
+        stack: &ItemStack,
+        lines: &mut Vec<(Text, u32)>,
+    ) {
+        on::tooltip(stack, lines);
+    }
+
+    pub fn dispatch_tooltip_color(
+        _host: &dyn Game,
+        _mods: &[()],
+        stack: Option<&ItemStack>,
+        _background: &mut u32,
+        border_top: &mut u32,
+        border_bottom: &mut u32,
+    ) {
+        if let Some([top, bottom]) = stack.and_then(on::tooltip_border) {
+            *border_top = top;
+            *border_bottom = bottom;
+        }
+    }
+
+    pub fn dispatch_client_disconnecting(_host: &dyn Game, _mods: &[()]) {
+        on::client_disconnecting();
+    }
+
+    pub fn dispatch_gui_render_post(
+        host: &dyn Game,
+        _mods: &[()],
+        batch: &mut HudBatch,
+        gui_hidden: bool,
+        _focused: bool,
+    ) {
+        on::gui_render_post(host, batch, gui_hidden);
+    }
 }

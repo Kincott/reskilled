@@ -4,13 +4,13 @@
 //! Modifiers added with `/attribute` stay on the player and are saved with them, so what this mod applied is kept in
 //! a player attachment too. After a login, respawn or data reload the next sync removes every modifier it knows of
 //! before adding the wanted ones (vanilla refuses to add an id already there); between those, it applies the diff.
-//! The damage hook has no `Host`, so each player's effects are cached here at every sync.
+//! The damage hook has no `Game`, so each player's effects are cached here at every sync.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
-use horizon_client::mod_api::{
-    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Host, ItemStack,
+use crate::game::{
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Game, ItemStack,
     RandomSource, Tag,
 };
 use skills_core::defs::{Action, DamageKind, Direction, Reward};
@@ -185,7 +185,7 @@ fn effects_of_entity(entity: i32) -> Option<Arc<ActiveEffects>> {
 }
 
 /// The tick's part of perk effects.
-pub fn run_job(host: &mut dyn Host, job: Job) {
+pub fn run_job(host: &mut dyn Game, job: Job) {
     match job {
         Job::SyncAttributes(player) => sync_attributes(host, player),
         Job::Mount {
@@ -198,7 +198,7 @@ pub fn run_job(host: &mut dyn Host, job: Job) {
 }
 
 /// Brings the player's modifiers in line with their active perks and main hand, and caches their effects.
-pub fn sync_attributes(host: &mut dyn Host, player: u128) {
+pub fn sync_attributes(host: &mut dyn Game, player: u128) {
     let Some(data) = current() else { return };
     let Ok(state) = state_of(host, player) else {
         return;
@@ -247,7 +247,7 @@ pub fn sync_attributes(host: &mut dyn Host, player: u128) {
 }
 
 /// Puts the rider's mount modifiers on the vehicle they got on, and takes them off the one they left.
-fn mount(host: &mut dyn Host, player: u128, vehicle: u32, mounting: bool) {
+fn mount(host: &mut dyn Game, player: u128, vehicle: u32, mounting: bool) {
     if let Some((target, modifiers)) = lock(&MOUNTED).remove(&player) {
         for line in attribute_commands(&target, &modifiers, &[]) {
             host.run_command(&line);
@@ -328,7 +328,7 @@ pub fn on_anvil(player: u128, cost: &mut i32) {
 
 /// For each of the player's drop bonuses that matches the broken block, by its chance, one more of a random stack.
 pub fn bonus_drops(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     player: u128,
     dimension: &str,
     table: &str,
@@ -381,10 +381,8 @@ pub(crate) fn reset() {
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::{
-        Holder, ItemStack, LegacyRandom, dispatch_living_incoming_damage,
-        dispatch_player_logged_out, dispatch_player_xp_change, dispatch_prepare_anvil,
-    };
+    use crate::game::{Holder, ItemStack, LegacyRandom};
+use crate::test_host::dispatch::{dispatch_living_incoming_damage, dispatch_player_logged_out, dispatch_player_xp_change, dispatch_prepare_anvil};
     use serde_json::{Value, json};
     use skills_core::effects::DIG_LOCK;
     use skills_core::progress::{PlayerState, SkillProgress};
@@ -523,7 +521,7 @@ mod tests {
         };
         APPLIED
             .set(
-                &mut host as &mut dyn Host,
+                &mut host as &mut dyn Game,
                 Holder::Player(PLAYER),
                 vec![stale],
             )
@@ -750,14 +748,14 @@ mod tests {
         owning_without_sync(&mut host, 1, &["grip"]);
         crate::server::effects::APPLIED
             .set(
-                &mut host as &mut dyn Host,
+                &mut host as &mut dyn Game,
                 Holder::Player(PLAYER),
                 Vec::new(),
             )
             .unwrap();
 
         // When they log in and their attributes sync
-        horizon_client::mod_api::dispatch_player_logged_in(&mut host, &mods(), PLAYER, "Ann");
+        crate::test_host::dispatch::dispatch_player_logged_in(&mut host, &mods(), PLAYER, "Ann");
         sync_attributes(&mut host, PLAYER);
 
         // Then Grip is removed before it is added, so an old copy cannot make the add fail
@@ -781,7 +779,7 @@ mod tests {
             item: "minecraft:diamond_pickaxe".into(),
             count: 1,
             damage: 0,
-            extra: None,
+            ..ItemStack::default()
         };
         host.slots = vec![Some(pickaxe)];
 
@@ -814,7 +812,7 @@ mod tests {
             item: "minecraft:coal".into(),
             count: 1,
             damage: 0,
-            extra: None,
+            ..ItemStack::default()
         };
         let mut breaks = |table: &str, player: u128| {
             let mut drops = vec![coal.clone()];

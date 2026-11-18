@@ -1,8 +1,9 @@
 //! Requests from a player's client (raise, buy, focus, item requirements), checked as the untrusted input they are.
 
+use crate::game::TextExt;
 use std::sync::Mutex;
 
-use horizon_client::mod_api::{Host, Text};
+use crate::game::{Game, Text};
 use skills_core::locks::{Requirements, TargetKind};
 use skills_core::progress::{
     Outcome, PlayerState, Request, after_points, apply_under, level, levels_for_points,
@@ -35,7 +36,7 @@ pub fn decode(channel: &str, data: &[u8]) -> Option<ToServer> {
 }
 
 /// Handles a message from the player's client. A refused request is explained on their action bar.
-pub fn handle(host: &mut dyn Host, player: u128, message: ToServer) {
+pub fn handle(host: &mut dyn Game, player: u128, message: ToServer) {
     state::noted_mod(player);
     match message {
         ToServer::Act(request) => {
@@ -95,7 +96,7 @@ fn levels_left(seen: Seen, taken_so_far: u32) -> u32 {
 
 /// The player's own tick: their waiting requests, in order, judged against the XP levels they have left, so
 /// requests sent together cannot each spend the same levels.
-pub fn run_pending_for(host: &mut dyn Host, player: u128) {
+pub fn run_pending_for(host: &mut dyn Game, player: u128) {
     let pending: Vec<(u128, u32, Request, Reply)> = {
         let mut all = lock(&PENDING);
         let (theirs, others) = std::mem::take(&mut *all)
@@ -154,7 +155,7 @@ pub(crate) fn reset() {
 
 /// The player's XP level as their own hook sees it: live from Horizon's acting player when it is them, else a copy
 /// from the server's player list.
-fn seen_xp_levels(host: &dyn Host, player: u128) -> Option<Seen> {
+fn seen_xp_levels(host: &dyn Game, player: u128) -> Option<Seen> {
     match host.acting_player() {
         Some(acting) if acting.uuid == player => {
             Some(Seen::Live(u32::try_from(acting.xp_level).unwrap_or(0)))
@@ -164,7 +165,7 @@ fn seen_xp_levels(host: &dyn Host, player: u128) -> Option<Seen> {
 }
 
 /// The player's XP level, from the server's player list.
-fn xp_levels(host: &dyn Host, player: u128) -> Option<u32> {
+fn xp_levels(host: &dyn Game, player: u128) -> Option<u32> {
     let listed = host
         .server_players()
         .into_iter()
@@ -176,7 +177,7 @@ fn xp_levels(host: &dyn Host, player: u128) -> Option<u32> {
 /// saying why not.
 #[cfg(test)]
 pub fn act(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     player: u128,
     xp_levels: u32,
     request: &Request,
@@ -187,7 +188,7 @@ pub fn act(
 /// Grants the request if the rules allow it, taking its XP levels, and returns the new state and the whole levels
 /// taken; otherwise the line saying why not.
 fn act_taking(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     player: u128,
     xp_levels: u32,
     request: &Request,
@@ -238,7 +239,7 @@ fn act_taking(
 
 /// The player's progress toward their next level, when they are the acting player and at `xp_levels`: then their
 /// experience can be set exactly.
-fn live_progress(host: &dyn Host, player: u128, xp_levels: u32) -> Option<f32> {
+fn live_progress(host: &dyn Game, player: u128, xp_levels: u32) -> Option<f32> {
     let acting = host.acting_player().filter(|p| p.uuid == player)?;
     (u32::try_from(acting.xp_level).ok() == Some(xp_levels)).then_some(acting.xp_progress)
 }
@@ -246,7 +247,7 @@ fn live_progress(host: &dyn Host, player: u128, xp_levels: u32) -> Option<f32> {
 /// Takes exactly the outcome's XP points by setting the player's experience (no orbs, so Mending and XP perks do
 /// not touch it), after saving the new state; the state goes back if the experience cannot be set.
 fn pay_points_exactly(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     player: u128,
     xp_levels: u32,
     progress: f32,
@@ -280,7 +281,7 @@ fn pay_points_exactly(
 /// Gives (or, negative, takes) XP levels. `give_levels` cannot reach a single-player world's owner outside their
 /// own hooks (`native_as_player` takes the level's own player for them, and the server thread has none), so vanilla's
 /// `/xp` does it then; that in turn fails inside a player's own hook, where `give_levels` works.
-fn change_levels(host: &mut dyn Host, player: u128, levels: i32) -> bool {
+fn change_levels(host: &mut dyn Game, player: u128, levels: i32) -> bool {
     if host.give_levels(player, levels) {
         return true;
     }
@@ -309,7 +310,7 @@ fn change_levels(host: &mut dyn Host, player: u128, levels: i32) -> bool {
 
 /// Queues the requirements of the items the client asked about, for its tooltips. Only real items are answered, at
 /// most 256 a request, in messages of up to 64 that fit Horizon's message size.
-pub fn answer_need(host: &dyn Host, player: u128, items: Vec<String>) {
+pub fn answer_need(host: &dyn Game, player: u128, items: Vec<String>) {
     let answers: Vec<(String, Requirements)> = items
         .into_iter()
         .take(NEED_LIMIT)
@@ -346,7 +347,7 @@ fn send_reqs(player: u128, batch: &[(String, Requirements)]) {
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::dispatch_net_from_client;
+    use crate::test_host::dispatch::dispatch_net_from_client;
     use serde_json::json;
     use skills_core::defs::Action;
     use skills_core::progress::{Request, level};

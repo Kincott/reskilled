@@ -3,8 +3,8 @@
 
 use std::sync::Mutex;
 
-use horizon_client::mod_api::{
-    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Host, Tag,
+use crate::game::{
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Game, Tag,
 };
 use skills_core::rules::Rules;
 use skills_core::wire::ToClient;
@@ -49,7 +49,7 @@ static CURRENT: Mutex<Option<Rules>> = Mutex::new(None);
 static PENDING: Mutex<Vec<(u128, Rules)>> = Mutex::new(Vec::new());
 
 /// The rules in force.
-pub fn current(host: &mut dyn Host) -> Rules {
+pub fn current(host: &mut dyn Game) -> Rules {
     if let Some(rules) = lock(&CURRENT).clone() {
         return rules;
     }
@@ -67,7 +67,7 @@ pub fn request(player: u128, rules: Rules) {
 }
 
 /// The player's own tick: their change is applied when they are an operator, refused otherwise.
-pub fn run_for(host: &mut dyn Host, player: u128) {
+pub fn run_for(host: &mut dyn Game, player: u128) {
     let asked: Vec<Rules> = {
         let mut pending = lock(&PENDING);
         let (theirs, others) = std::mem::take(&mut *pending)
@@ -99,7 +99,7 @@ pub fn run_for(host: &mut dyn Host, player: u128) {
 }
 
 /// Sends the player the rules and whether they may change them.
-pub fn send(host: &mut dyn Host, player: u128) {
+pub fn send(host: &mut dyn Game, player: u128) {
     let editable = host.player_permission(player).unwrap_or(0) >= OPERATOR_LEVEL;
     let message = ToClient::Rules {
         rules: current(host),

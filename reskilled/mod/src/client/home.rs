@@ -1,9 +1,10 @@
 //! Home: the player in a stone alcove beside their skills, grouped by focus area, each a row with a mini road and
 //! its raise button.
 
+use crate::game::TextExt;
 use std::collections::BTreeSet;
 
-use horizon_client::mod_api::Text;
+use crate::game::Text;
 use skills_core::defs::{Reward, skill_rgb};
 use skills_core::progress::{Request, focus_cost, level, mastered, own_level, points_available};
 use skills_core::registry::Defs;
@@ -565,7 +566,7 @@ pub(super) fn click(
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::HudBatch;
+    use crate::game::HudBatch;
     use skills_core::defs::Reward;
     use skills_core::progress::{PlayerState, Request, SkillProgress};
     use skills_core::registry::Defs;

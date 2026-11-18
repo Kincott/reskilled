@@ -1,7 +1,7 @@
 //! The window every page of the screen sits in: a brass frame, and tabs above it for Home, each skill and Options.
 //! The open tab joins the frame.
 
-use horizon_client::mod_api::{Host, HudBatch};
+use crate::game::{Game, HudBatch};
 use skills_core::progress::{PlayerState, points_available};
 use skills_core::wire::ClientDefs;
 
@@ -125,7 +125,7 @@ pub fn hit_tab(w: &WindowLayout, x: f32, y: f32) -> Option<Tab> {
         .map(|(tab, _)| *tab)
 }
 
-fn bevel(host: &dyn Host, batch: &mut HudBatch, r: &Rect, light: u32, dark: u32) {
+fn bevel(host: &dyn Game, batch: &mut HudBatch, r: &Rect, light: u32, dark: u32) {
     host.fill(batch, [r.x, r.y, r.w, 1.0], light);
     host.fill(batch, [r.x, r.y + 1.0, 1.0, r.h - 1.0], light);
     host.fill(batch, [r.x + 1.0, r.y + r.h - 1.0, r.w - 1.0, 1.0], dark);
@@ -133,7 +133,7 @@ fn bevel(host: &dyn Host, batch: &mut HudBatch, r: &Rect, light: u32, dark: u32)
 }
 
 /// The frame: a black outline, a bevelled brass border, the body with faint specks, studs in the corners.
-fn draw_frame(host: &dyn Host, batch: &mut HudBatch, f: &Rect) {
+fn draw_frame(host: &dyn Game, batch: &mut HudBatch, f: &Rect) {
     host.fill(batch, f.array(), BLACK);
     let brass = f.shrunk(1.0);
     host.fill(batch, brass.array(), BRASS);
@@ -161,7 +161,7 @@ fn draw_frame(host: &dyn Host, batch: &mut HudBatch, f: &Rect) {
 }
 
 /// A tab's frame: the open tab is taller and brass-lit, the others dark and set back.
-fn draw_tab_frame(host: &dyn Host, batch: &mut HudBatch, r: &Rect, open: bool) {
+fn draw_tab_frame(host: &dyn Game, batch: &mut HudBatch, r: &Rect, open: bool) {
     let top = if open { r.y } else { r.y + 4.0 };
     let h = r.y + r.h + 2.0 - top;
     host.fill(batch, [r.x, top, r.w, h], BLACK);
@@ -183,7 +183,7 @@ fn draw_tab_frame(host: &dyn Host, batch: &mut HudBatch, r: &Rect, open: bool) {
 
 /// What a tab shows: Home Steve's head, a skill its icon (and a pip while it has points to spend), Options a gear.
 fn draw_tab_face(
-    host: &dyn Host,
+    host: &dyn Game,
     batch: &mut HudBatch,
     r: &Rect,
     tab: Tab,
@@ -229,7 +229,7 @@ fn draw_tab_face(
 
 /// Draws the window: the closed tabs, the frame, then the open tab joined to it, and the scroll arrows.
 pub fn draw_window(
-    host: &dyn Host,
+    host: &dyn Game,
     batch: &mut HudBatch,
     w: &WindowLayout,
     open: Tab,

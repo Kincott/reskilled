@@ -3,8 +3,8 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
-use horizon_client::mod_api::{
-    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Host, Tag,
+use crate::game::{
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Game, Tag,
 };
 use skills_core::progress::{PlayerState, on_death};
 use skills_core::wire::{ToClient, decode_state, encode_state};
@@ -71,7 +71,7 @@ pub fn send_status_changes(players: &[(u128, u32, bool)]) {
 }
 
 /// [`send_status_changes`] for the players on the server now.
-pub fn watch_players(host: &dyn Host) {
+pub fn watch_players(host: &dyn Game) {
     let settings = current()
         .map(|data| data.defs.settings.clone())
         .unwrap_or_default();
@@ -103,12 +103,12 @@ pub fn runs_mod(player: u128) -> bool {
 static ONLINE: Mutex<BTreeMap<u128, String>> = Mutex::new(BTreeMap::new());
 
 /// The player's state. An unreadable save is an error, never a fresh state that would be saved over it.
-pub fn state_of(host: &mut dyn Host, player: u128) -> Result<PlayerState, AttachmentError> {
+pub fn state_of(host: &mut dyn Game, player: u128) -> Result<PlayerState, AttachmentError> {
     STATE.get(host, Holder::Player(player))
 }
 
 pub fn set_state(
-    host: &mut dyn Host,
+    host: &mut dyn Game,
     player: u128,
     state: PlayerState,
 ) -> Result<(), AttachmentError> {
@@ -151,7 +151,7 @@ pub fn logged_out(player: u128) {
 }
 
 /// Takes the settings' death penalty off a respawned player, then brings their perks' attributes in line.
-pub fn apply_death(host: &mut dyn Host, player: u128) {
+pub fn apply_death(host: &mut dyn Game, player: u128) {
     let Some(data) = current() else { return };
     let applied = state_of(host, player)
         .and_then(|state| set_state(host, player, on_death(&data.defs, &state)));
@@ -176,7 +176,8 @@ pub(crate) fn reset() {
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::{Holder, Tag, dispatch_player_clone, dispatch_player_logged_in};
+    use crate::game::{Holder, Tag};
+use crate::test_host::dispatch::{dispatch_player_clone, dispatch_player_logged_in};
     use serde_json::json;
     use skills_core::progress::{SkillProgress, level};
 
@@ -249,7 +250,7 @@ mod tests {
         let raw: Compound = [("reskilled".into(), Tag::Compound(names))].into();
         host.attachments.insert(
             Holder::Player(PLAYER),
-            horizon_client::mod_api::Attachments::from_nbt(raw),
+            mod_api::Attachments::from_nbt(raw),
         );
 
         // When it is read

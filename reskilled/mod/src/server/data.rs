@@ -4,7 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
-use horizon_client::mod_api::{Host, ItemStack, NativeReloadListener};
+use crate::game::{Game, ItemStack, NativeReloadListener};
 use serde_json::{Map, Value};
 use skills_core::defs::DefKind;
 use skills_core::locks::{Facts, LockCache, Requirements, TargetKind};
@@ -140,7 +140,7 @@ pub fn send_defs(player: u128) {
 }
 
 /// The target's lock requirements, through this load's cache; nothing is locked before the first load.
-pub fn requirements(host: &dyn Host, kind: TargetKind, id: &str) -> Requirements {
+pub fn requirements(host: &dyn Game, kind: TargetKind, id: &str) -> Requirements {
     let Some(data) = current() else {
         return Requirements::default();
     };
@@ -172,14 +172,14 @@ pub fn note_repair_material(item: &str, components: &Map<String, Value>) {
 }
 
 /// The server's answers to what lock matchers ask.
-pub struct HostFacts<'a>(pub &'a dyn Host);
+pub struct HostFacts<'a>(pub &'a dyn Game);
 
 fn single(item: &str) -> ItemStack {
     ItemStack {
         item: item.into(),
         count: 1,
         damage: 0,
-        extra: None,
+        ..ItemStack::default()
     }
 }
 
@@ -223,10 +223,7 @@ pub(crate) fn reset() {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use horizon_client::mod_api::{
-        dispatch_add_server_reload_listeners, dispatch_modify_default_components,
-        dispatch_server_data_loaded, dispatch_server_reload_listener_apply,
-    };
+    use crate::test_host::dispatch::{dispatch_add_server_reload_listeners, dispatch_modify_default_components, dispatch_server_data_loaded, dispatch_server_reload_listener_apply};
     use serde_json::{Value, json};
     use skills_core::defs::Action;
 
@@ -302,7 +299,7 @@ pub(crate) mod tests {
         // after this mod's did
         let _serial = exclusive();
         let mut host = TestHost::default();
-        let foreign = horizon_client::mod_api::NativeReloadListener::json(
+        let foreign = crate::game::NativeReloadListener::json(
             "othermod:things",
             "reskilled/skills",
         );
@@ -345,7 +342,7 @@ pub(crate) mod tests {
         let _serial = exclusive();
         let mut host = TestHost::default();
         for (player, name) in [(1, "Ann"), (2, "Bo")] {
-            horizon_client::mod_api::dispatch_player_logged_in(&mut host, &mods(), player, name);
+            crate::test_host::dispatch::dispatch_player_logged_in(&mut host, &mods(), player, name);
         }
         take_queued();
 

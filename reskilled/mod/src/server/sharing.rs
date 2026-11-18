@@ -4,11 +4,12 @@
 //! perk points follow the own level. Parties and each member's own levels are kept on the world; `/skills party`
 //! makes and joins them.
 
+use crate::game::TextExt;
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
-use horizon_client::mod_api::{
-    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Host, Tag, Text,
+use crate::game::{
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Game, Tag, Text,
 };
 use serde::{Deserialize, Serialize};
 use skills_core::progress::{PlayerState, own_level};
@@ -71,11 +72,11 @@ fn decode(saved: &Compound) -> Result<Shared, AttachmentError> {
 /// Who invited each player to their party, until they join.
 static INVITES: Mutex<BTreeMap<u128, u128>> = Mutex::new(BTreeMap::new());
 
-fn load(host: &mut dyn Host) -> Shared {
+fn load(host: &mut dyn Game) -> Shared {
     SAVED.get(host, Holder::Level).unwrap_or_default()
 }
 
-fn save(host: &mut dyn Host, shared: Shared) {
+fn save(host: &mut dyn Game, shared: Shared) {
     if let Err(error) = SAVED.set(host, Holder::Level, shared) {
         log::warn!("Reskilled could not keep the parties: {error:?}");
     }
@@ -110,14 +111,14 @@ fn group(
 }
 
 /// The player's skills changed: their group learns their own levels and everyone in it is shown the best.
-pub fn record(host: &mut dyn Host, player: u128, _state: &PlayerState) {
+pub fn record(host: &mut dyn Game, player: u128, _state: &PlayerState) {
     lift(host, player);
 }
 
 /// Shows the player, per skill, the higher of their own level and the best own level in their group, or their own
 /// level alone when they share with nobody. Their own levels are noted in the group first; when that changed it,
 /// the other members online are looked at again on the next tick.
-pub fn lift(host: &mut dyn Host, player: u128) {
+pub fn lift(host: &mut dyn Game, player: u128) {
     let sharing = rules::current(host).sharing;
     let Some(data) = current() else { return };
     let Ok(state) = state_of(host, player) else {
@@ -184,7 +185,7 @@ fn named(player: u128) -> Text {
 }
 
 /// `/skills party ...`: list, create, invite, join and leave. Returns the lines for the player.
-pub fn party(host: &mut dyn Host, player: u128, args: &[&str]) -> Vec<Text> {
+pub fn party(host: &mut dyn Game, player: u128, args: &[&str]) -> Vec<Text> {
     let mut shared = load(host);
     let mine = shared
         .parties

@@ -1,7 +1,7 @@
 //! The areas of perks the player chose to see (Hearth, Home Ward, Safe Haven, Green Aura), drawn in the world as a
 //! box with glowing edges and faint walls in the perk's colour. The box is the ground the server tests.
 
-use horizon_client::mod_api::{Host, NativeWorldDraw};
+use crate::game::{Game, NativeWorldDraw};
 use skills_core::area::{Around, area_box, area_of};
 use skills_core::progress::{owns, switched_off};
 
@@ -174,9 +174,9 @@ pub fn quads(shown: &Shown, camera: [f64; 3]) -> Vec<Quad> {
 }
 
 /// The world drawing hook: every shown area's quads.
-pub fn draw(host: &dyn Host, draw: &mut NativeWorldDraw) {
+pub fn draw(host: &dyn Game, draw: &mut NativeWorldDraw) {
     let eye = host.client_state().and_then(|state| state.eye_position);
-    let boxes = with(|cache| shown_boxes(cache, host.dimension(), eye));
+    let boxes = with(|cache| shown_boxes(cache, &host.dimension(), eye));
     let camera = draw.camera;
     for shown in &boxes {
         for quad in quads(shown, camera) {

@@ -1,7 +1,7 @@
 //! Steve, drawn by the mod in pixel art: Horizon keeps the inventory's player preview and the players' skins from
 //! mods, so the screen shows the default player instead.
 
-use horizon_client::mod_api::{Host, HudBatch};
+use crate::game::{Game, HudBatch};
 
 use super::paint::pixel_art;
 
@@ -75,7 +75,7 @@ pub fn colour(pixel: u8) -> Option<u32> {
 }
 
 /// Draws Steve's head with its top left at `at`, each pixel `scale` GUI pixels square, looking ahead.
-pub fn draw_head(host: &dyn Host, batch: &mut HudBatch, at: [f32; 2], scale: f32) {
+pub fn draw_head(host: &dyn Game, batch: &mut HudBatch, at: [f32; 2], scale: f32) {
     let rows: Vec<&str> = STEVE[..HEAD_ROWS]
         .iter()
         .map(|row| &row[HEAD_LEFT..HEAD_LEFT + 8])
@@ -85,7 +85,7 @@ pub fn draw_head(host: &dyn Host, batch: &mut HudBatch, at: [f32; 2], scale: f32
 
 /// Draws Steve with his top left at `at`, each pixel `scale` GUI pixels square, his eyes turned toward `look` (the
 /// mouse): a pixel left or right, and a GUI pixel up or down, once it is more than a few pixels from his face.
-pub fn draw_steve(host: &dyn Host, batch: &mut HudBatch, at: [f32; 2], scale: f32, look: [f32; 2]) {
+pub fn draw_steve(host: &dyn Game, batch: &mut HudBatch, at: [f32; 2], scale: f32, look: [f32; 2]) {
     let face = [
         at[0] + FACE_MIDDLE * scale,
         at[1] + (EYE_ROW as f32 + 0.5) * scale,
@@ -133,7 +133,7 @@ pub fn draw_steve(host: &dyn Host, batch: &mut HudBatch, at: [f32; 2], scale: f3
 }
 
 /// Draws rows of Steve's pixels, each `scale` GUI pixels square.
-fn draw_art(host: &dyn Host, batch: &mut HudBatch, rows: &[&str], at: [f32; 2], scale: f32) {
+fn draw_art(host: &dyn Game, batch: &mut HudBatch, rows: &[&str], at: [f32; 2], scale: f32) {
     if scale == 1.0 {
         pixel_art(host, batch, at, rows, colour);
         return;
@@ -151,7 +151,7 @@ fn draw_art(host: &dyn Host, batch: &mut HudBatch, rows: &[&str], at: [f32; 2], 
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::HudBatch;
+    use crate::game::HudBatch;
 
     use super::*;
     use crate::test_host::{Paint, TestHost};

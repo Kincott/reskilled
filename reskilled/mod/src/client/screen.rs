@@ -1,7 +1,8 @@
 //! The skills screen: a window over the world when the mod's own screen is open, with tabs for Home, each skill's
 //! road and Options; its clicks become requests the next tick sends (the screen hooks cannot send).
 
-use horizon_client::mod_api::{Flow, Host, HudBatch, Text};
+use crate::game::TextExt;
+use crate::game::{Flow, Game, HudBatch, Text};
 use skills_core::area::area_of;
 use skills_core::defs::{PerkDef, Reward};
 use skills_core::progress::{
@@ -130,7 +131,7 @@ fn cost_line(rules: &Rules, price: u32) -> Text {
 
 /// What a draw needs: where to draw, where the mouse is, and what the player has.
 pub(super) struct Pen<'a> {
-    pub(super) host: &'a dyn Host,
+    pub(super) host: &'a dyn Game,
     pub(super) batch: &'a mut HudBatch,
     pub(super) mouse: [f32; 2],
     pub(super) d: &'a Defs,
@@ -182,7 +183,7 @@ impl Pen<'_> {
 }
 
 /// Opens the screen on its overview.
-pub fn open(host: &mut dyn Host) {
+pub fn open(host: &mut dyn Game) {
     if host.mod_screen_open(MOD_ID) {
         with(|cache| {
             cache.tab = Tab::Home;
@@ -239,7 +240,7 @@ fn click_window(size: [f32; 2], at: [f32; 2]) -> bool {
 }
 
 /// Draws the screen when it is this mod's that is open.
-pub fn draw(host: &dyn Host, batch: &mut HudBatch, size: [f32; 2], mouse: [f32; 2]) {
+pub fn draw(host: &dyn Game, batch: &mut HudBatch, size: [f32; 2], mouse: [f32; 2]) {
     if host.mod_screen() != Some(MOD_ID) {
         return;
     }
@@ -533,7 +534,7 @@ const BULLET_INDENT: &str = "  ";
 
 /// A perk's description for its tooltip: a gold bullet for each sentence, its wrapped lines indented under it, and
 /// its numbers in white among gray words.
-fn description_lines(host: &dyn Host, text: &str) -> Vec<Text> {
+fn description_lines(host: &dyn Game, text: &str) -> Vec<Text> {
     let room = TIP_WIDTH - host.text_width(BULLET);
     let mut lines = Vec::new();
     for sentence in sentences(text) {
@@ -596,7 +597,7 @@ pub(super) enum Outcome {
 
 /// A click on the screen: opens a skill, goes back, or queues a raise, perk or focus request the player can pay
 /// for. Every click on this mod's screen is taken.
-pub fn click(host: &dyn Host, size: [f32; 2], at: [f32; 2], button: i32) -> Flow {
+pub fn click(host: &dyn Game, size: [f32; 2], at: [f32; 2], button: i32) -> Flow {
     if host.mod_screen() != Some(MOD_ID) {
         return Flow::Continue;
     }
@@ -643,7 +644,7 @@ pub fn click(host: &dyn Host, size: [f32; 2], at: [f32; 2], button: i32) -> Flow
 
 /// How many raises a click on a raise button asks for: five with Shift held, as many as the player can pay for
 /// with Control, else one.
-fn raises_wanted(host: &dyn Host) -> u32 {
+fn raises_wanted(host: &dyn Game) -> u32 {
     if host.has_control_down() {
         u32::MAX
     } else if host.has_shift_down() {
@@ -683,7 +684,7 @@ fn outcome(
 }
 
 /// The mouse wheel on the screen: moves the cards or the perk rows when there are more than fit.
-pub fn scroll(host: &dyn Host, amount: f64) -> Flow {
+pub fn scroll(host: &dyn Game, amount: f64) -> Flow {
     if host.mod_screen() != Some(MOD_ID) {
         return Flow::Continue;
     }
@@ -728,7 +729,7 @@ pub fn scroll(host: &dyn Host, amount: f64) -> Flow {
 pub(crate) mod tests {
     use std::collections::BTreeMap;
 
-    use horizon_client::mod_api::{Flow, HudBatch};
+    use crate::game::{Flow, HudBatch};
     use skills_core::defs::{FocusDef, PerkDef, Reward, SkillDef};
     use skills_core::progress::{PlayerState, Request, SkillProgress};
     use skills_core::registry::Defs;
@@ -875,7 +876,7 @@ pub(crate) mod tests {
     }
 
     fn requests_sent(host: &mut TestHost) -> Vec<ToServer> {
-        horizon_client::mod_api::dispatch_tick(host, &mods());
+        crate::test_host::dispatch::dispatch_tick(host, &mods());
         host.sent_to_server
             .iter()
             .filter(|(channel, _)| channel == ACT_CHANNEL)
@@ -1440,7 +1441,7 @@ pub(crate) mod tests {
 
         // When Mining's row is clicked and a tick passes
         click(&host, SIZE, inside(&rows()[1].rect), LEFT_BUTTON);
-        horizon_client::mod_api::dispatch_tick(&mut host, &mods());
+        crate::test_host::dispatch::dispatch_tick(&mut host, &mods());
 
         // Then nothing plays
         assert!(host.sounds.is_empty());
@@ -1461,10 +1462,10 @@ pub(crate) mod tests {
             [body.x + 2.0, body.y + body.h - 2.0],
             LEFT_BUTTON,
         );
-        horizon_client::mod_api::dispatch_tick(&mut host, &mods());
+        crate::test_host::dispatch::dispatch_tick(&mut host, &mods());
         let after_nothing = host.sounds.len();
         click(&host, SIZE, inside(&rows()[1].rect), LEFT_BUTTON);
-        horizon_client::mod_api::dispatch_tick(&mut host, &mods());
+        crate::test_host::dispatch::dispatch_tick(&mut host, &mods());
 
         // Then only the click that opened something plays the button sound, quietly, once
         assert_eq!(after_nothing, 0);

@@ -3,7 +3,7 @@
 //! Drawn from the cached requirements; an item not answered yet is asked for and gets its padlock once the answer
 //! is in.
 
-use horizon_client::mod_api::{Host, HudBatch, ItemStack};
+use crate::game::{Game, HudBatch, ItemStack};
 
 use super::cache::{Corner, with};
 use super::paint::{PADLOCK_SIZE, padlock};
@@ -15,7 +15,7 @@ const DIMMED: u32 = 0x6608_090C;
 
 /// Dims the item's icon at `x`, `y` and draws the padlock over it when the player lacks a level one of its
 /// actions needs.
-pub fn draw_lock_badge(host: &dyn Host, batch: &mut HudBatch, stack: &ItemStack, x: f32, y: f32) {
+pub fn draw_lock_badge(host: &dyn Game, batch: &mut HudBatch, stack: &ItemStack, x: f32, y: f32) {
     let settings = with(|cache| cache.settings.clone());
     if !settings.lock_icon || !locked(stack) {
         return;
@@ -39,7 +39,7 @@ fn locked(stack: &ItemStack) -> bool {
 
 #[cfg(test)]
 mod tests {
-    use horizon_client::mod_api::HudBatch;
+    use crate::game::HudBatch;
     use skills_core::defs::{Action, SkillDef};
     use skills_core::locks::Requirements;
     use skills_core::progress::{PlayerState, SkillProgress};
@@ -101,14 +101,14 @@ mod tests {
 
     fn decorate(host: &TestHost, item: &str) -> Vec<([f32; 4], u32)> {
         host.filled.borrow_mut().clear();
-        let stack = horizon_client::mod_api::ItemStack {
+        let stack = crate::game::ItemStack {
             item: item.into(),
             count: 1,
             damage: 0,
-            extra: None,
+            ..crate::game::ItemStack::default()
         };
         let mut batch = HudBatch::new([427, 240]);
-        horizon_client::mod_api::dispatch_item_decorations(
+        crate::test_host::dispatch::dispatch_item_decorations(
             host,
             &mods(),
             &stack,
@@ -189,7 +189,7 @@ mod tests {
         let iron = decorate(&host, "minecraft:iron_pickaxe");
         let stick = decorate(&host, "minecraft:stick");
         let sword = decorate(&host, "minecraft:diamond_sword");
-        horizon_client::mod_api::dispatch_tick(&mut host, &mods());
+        crate::test_host::dispatch::dispatch_tick(&mut host, &mods());
 
         // Then none gets a padlock, and the unknown one is asked for
         assert_eq!((iron.len(), stick.len(), sword.len()), (0, 0, 0));
@@ -207,19 +207,19 @@ mod tests {
     }
 
     fn starts_using(host: &mut TestHost, item: &str, entity: Option<i32>) -> bool {
-        let stack = horizon_client::mod_api::ItemStack {
+        let stack = crate::game::ItemStack {
             item: item.into(),
             count: 1,
             damage: 0,
-            extra: None,
+            ..crate::game::ItemStack::default()
         };
         let (mut duration, mut canceled) = (72_000, false);
-        horizon_client::mod_api::dispatch_living_entity_use_item_start(
+        crate::test_host::dispatch::dispatch_living_entity_use_item_start(
             host,
             &mods(),
             &stack,
             entity,
-            horizon_client::mod_api::Hand::Main,
+            (),
             &mut duration,
             &mut canceled,
         );

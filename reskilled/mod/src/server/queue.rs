@@ -5,7 +5,7 @@ use std::collections::{BTreeMap, VecDeque};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use horizon_client::mod_api::{EquipmentSlot, Host};
+use crate::game::{EquipmentSlot, Game};
 
 use super::{data, effects, enforce, lock, state};
 
@@ -102,7 +102,7 @@ pub fn forget(player: u128) {
 }
 
 /// Does the jobs, then sends what is waiting, at most 32 messages a player.
-pub fn run(host: &mut dyn Host, jobs: Vec<Job>) {
+pub fn run(host: &mut dyn Game, jobs: Vec<Job>) {
     TICKS.fetch_add(1, Ordering::Relaxed);
     enforce::resend_hands(host);
     for job in jobs {
@@ -125,7 +125,7 @@ pub fn now() -> u64 {
     TICKS.load(Ordering::Relaxed)
 }
 
-fn flush(host: &mut dyn Host) {
+fn flush(host: &mut dyn Game) {
     let mut outbox = lock(&OUTBOX);
     for (player, waiting) in outbox.iter_mut() {
         for (channel, data) in waiting.drain(..waiting.len().min(MESSAGES_PER_TICK)) {
@@ -266,12 +266,12 @@ mod tests {
         // Given messages waiting for a player
         let _serial = exclusive();
         let mut host = TestHost::default();
-        horizon_client::mod_api::dispatch_player_logged_in(&mut host, &mods(), 3, "Cy");
+        crate::test_host::dispatch::dispatch_player_logged_in(&mut host, &mods(), 3, "Cy");
         take_queued();
         send(3, MSG_CHANNEL, vec![1]);
 
         // When they log out before the tick
-        horizon_client::mod_api::dispatch_player_logged_out(&mut host, &mods(), 3, "Cy");
+        crate::test_host::dispatch::dispatch_player_logged_out(&mut host, &mods(), 3, "Cy");
         tick(&mut host);
 
         // Then nothing is sent
