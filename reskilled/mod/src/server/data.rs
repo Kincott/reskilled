@@ -25,7 +25,7 @@ const FOLDERS: [(&str, DefKind); 5] = [
     ("locks", DefKind::Lock),
     ("settings", DefKind::Settings),
 ];
-const REPAIRABLE: &str = "minecraft:repairable";
+pub(crate) const REPAIRABLE: &str = "minecraft:repairable";
 const REPAIRABLE_ITEMS: &str = "items";
 
 /// What one data load produced.

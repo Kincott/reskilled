@@ -89,7 +89,17 @@ impl Hooks for Mod {
         _context: &dyn mod_api::DataLoadContext,
         event: &mut ModifyDefaultComponentsEvent<'_>,
     ) {
-        on::modify_default_components(event.item, event.components);
+        // The game's map is its own build of serde_json, which this crate's is not (a registry copy keeps its own
+        // identity): read the one component the rules need as text, and parse it with the mod's own.
+        let mut components = serde_json::Map::new();
+        for (key, value) in event.components.iter() {
+            if key == server::data::REPAIRABLE
+                && let Ok(value) = serde_json::from_str(&value.to_string())
+            {
+                components.insert(key.clone(), value);
+            }
+        }
+        on::modify_default_components(event.item, &mut components);
     }
 
     fn add_server_reload_listeners(
