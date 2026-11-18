@@ -37,7 +37,7 @@ fn skill(path: &str) -> String {
 
 /// What the server would send a client of the shipped data files.
 pub(crate) fn shipped() -> ClientDefs {
-    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../content/data/reskilled");
+    let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("data/reskilled");
     let mut files = Vec::new();
     for (folder, kind) in FOLDERS {
         for entry in fs::read_dir(data.join("reskilled").join(folder)).unwrap() {

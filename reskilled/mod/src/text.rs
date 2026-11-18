@@ -230,7 +230,7 @@ pub(crate) mod shipped_english {
     pub fn load() {
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../content/assets/reskilled/lang/en_us.json"
+            "/assets/reskilled/lang/en_us.json"
         );
         let text = std::fs::read_to_string(path).expect("the shipped English file");
         *lock(&LINES) =
@@ -366,7 +366,7 @@ mod tests {
         // Given the mod's English language file
         let path = concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../content/assets/reskilled/lang/en_us.json"
+            "/assets/reskilled/lang/en_us.json"
         );
         let english: BTreeMap<String, String> =
             serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();

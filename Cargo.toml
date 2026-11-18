@@ -2,4 +2,4 @@
 # It is not shipped; the launcher stages the bundle (reskilled/native) into Horizon's own workspace.
 [workspace]
 resolver = "3"
-members = ["reskilled/native/core", "reskilled/native/api"]
+members = ["reskilled/mod/core", "reskilled/mod"]

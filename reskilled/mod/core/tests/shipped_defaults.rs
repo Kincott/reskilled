@@ -8,7 +8,7 @@ use skills_core::defs::{Action, DefKind, Effect, Matcher, Reward, Settings};
 use skills_core::locks::{Facts, TargetKind, requirements_for};
 use skills_core::registry::{Defs, SourceFile, build};
 
-const CONTENT: &str = "../../content";
+const CONTENT: &str = "..";
 const FOLDERS: [(&str, DefKind); 5] = [
     ("skills", DefKind::Skill),
     ("perks", DefKind::Perk),
