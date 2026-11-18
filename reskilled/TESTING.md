@@ -5,18 +5,21 @@ release, in a fresh world, then on a dedicated server.
 
 ## Build
 
-```sh
-cd reskilled/content && cargo horizon-mod build && cd ../..
-~/Applications/horizon/horizon-launcher native-build reskilled/native --instance skills-dev --trust-native-code
-```
-
-Start the game with the content mod (without `--dev-mod` the log says "Reskilled loaded 0 skills" and the screen
-is empty):
+Needs launcher 0.2.70 or newer. The first time, and after changing the registry crates, pin them:
 
 ```sh
-~/Applications/horizon/horizon-launcher play --instance skills-dev --world reskilled-test --creative \
-  --arg=--dev-mod --arg="$PWD/reskilled/content/target/horizon-mod/reskilled.hmod"
+~/Applications/horizon/horizon-launcher native-lock reskilled/mod
 ```
+
+Then build the mod into the instance (code, data and English come from the one folder) and start it:
+
+```sh
+~/Applications/horizon/horizon-launcher native-build reskilled/mod --instance skills-dev --trust-native-code
+~/Applications/horizon/horizon-launcher play --instance skills-dev --world reskilled-test --creative
+```
+
+The log says "Reskilled loaded 8 skills, 40 perks, ..." once the data is in; "loaded 0 skills" means its data
+folders were not read.
 
 In the new world, `/gamemode survival` and `/xp add @s 200 levels`.
 

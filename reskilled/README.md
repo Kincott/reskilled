@@ -163,12 +163,14 @@ tests, so it always matches the format the game reads.
 
 ## Building
 
-The mod is two parts: `content/` (data and language files, a content mod) and `native/` (the rules, a native trait
-mod pinned to one Horizon commit, see [HORIZON_PIN.md](HORIZON_PIN.md)).
+The mod is one folder, [`mod/`](mod): `horizon-mod.toml`, the data and English (`data/`, `assets/`), the game crate
+(`src/`) and the rules crate (`src/core`, no game code). It is a native mod pinned to one Horizon build, see
+[HORIZON_PIN.md](HORIZON_PIN.md).
 
-- Tests: `cargo test --workspace` at the repository root.
-- One file for players and the registry: `python3 -I reskilled/tools/package.py` writes `dist/reskilled.hmod`,
-  then `cargo horizon-mod check dist/reskilled.hmod` validates it.
-- Playing from source: `horizon-launcher native-build reskilled/native --instance <instance> --trust-native-code`,
-  with the content mod built by `cargo horizon-mod build` in `content/`.
+- Tests: `cargo test` and `cargo clippy --all-targets` at the repository root.
+- One file for players and the registry: `cargo horizon-mod build` in `reskilled/mod` writes
+  `target/horizon-mod/reskilled.hmod`, then `cargo horizon-mod check target/horizon-mod/reskilled.hmod` validates it.
+- The registry crates the mod uses are pinned in `reskilled/mod/Cargo.lock`:
+  `horizon-launcher native-lock reskilled/mod` (again after changing them).
+- Playing from source: `horizon-launcher native-build reskilled/mod --instance <instance> --trust-native-code`.
 - Before a release: the in-game checklist in [TESTING.md](TESTING.md).

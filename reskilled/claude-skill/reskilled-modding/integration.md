@@ -50,22 +50,27 @@ An ability has no item, block or entity behind it, so the lock names it by your 
 }
 ```
 
-**Ask Reskilled before running it.** Reskilled is a native trait mod with an `[api]` package. Declare it as an
-optional dependency in your bundle's `horizon-mixin.toml` (Horizon's "Dependencies between trait mods"):
+**Ask Reskilled before running it.** Reskilled is a native mod whose root crate publishes these functions. Declare
+it as an optional dependency in your `horizon-mod.toml` (Horizon's "Dependencies between mods"):
 
 ```toml
 [dependencies]
-reskilled = { version = "^0.1", optional = true }
+reskilled = { version = "^0.2", optional = true }
 ```
 
 The launcher adds the crate and a Cargo feature named `reskilled`, enabled only when Reskilled is installed. Do not
-add them to your `Cargo.toml` yourself. Then, on the server, before your ability runs:
+add them to your `Cargo.toml` yourself. Reskilled's functions take its own view of the game: wrap your hook's
+`ServerHost` in `reskilled::game::server::ServerGame`, with the player the hook is about. Then, on the server,
+before your ability runs:
 
 ```rust
-fn try_dash(host: &mut dyn Host, player: u128) {
+fn try_dash(host: &mut dyn ServerHost, player: u128) {
     #[cfg(feature = "reskilled")]
-    if !reskilled::may_use_ability(host, player, "dashmod:dash") {
-        return; // the player was told what they need ("Needs Agility 10")
+    {
+        let mut game = reskilled::game::server::ServerGame::new(host, Some(player));
+        if !reskilled::may_use_ability(&mut game, player, "dashmod:dash") {
+            return; // the player was told what they need ("Needs Agility 10")
+        }
     }
     // ... dash ...
 }
@@ -83,8 +88,12 @@ ask it, the same optional way as for abilities:
 ```rust
 // The player puts a stack into one of your accessory slots: accept it only when this is true.
 #[cfg(feature = "reskilled")]
-if !reskilled::may_equip(host, player, &stack) {
-    return false; // refused; the player was told what they need ("Needs Agility 10")
+{
+    let mut game = reskilled::game::server::ServerGame::new(host, Some(player));
+    let stack = game.read(stack.clone()); // Reskilled's view of your `mod_api::ItemStack`
+    if !reskilled::may_equip(&mut game, player, &stack) {
+        return false; // refused; the player was told what they need ("Needs Agility 10")
+    }
 }
 ```
 
@@ -96,7 +105,9 @@ slot screen opening, with `may_wear`, which answers without a message:
 ```rust
 #[cfg(feature = "reskilled")]
 for (slot, stack) in worn_accessories(player) {
-    if !reskilled::may_wear(host, player, &stack) {
+    let mut game = reskilled::game::server::ServerGame::new(host, Some(player));
+    let stack = game.read(stack);
+    if !reskilled::may_wear(&mut game, player, &stack) {
         take_off_into_inventory(host, player, slot); // and tell the player as your mod does
     }
 }
@@ -111,8 +122,9 @@ when it goes into one of the game's own slots.
 ```rust
 #[cfg(feature = "reskilled")]
 {
-    let agility = reskilled::skill_level(host, player, "reskilled:agility"); // 1 at first, 0 for an unknown skill
-    let has_it = reskilled::has_perk(host, player, "reskilled:agility_wind_runner");
+    let mut game = reskilled::game::server::ServerGame::new(host, Some(player));
+    let agility = reskilled::skill_level(&mut game, player, "reskilled:agility"); // 1 at first, 0 for an unknown skill
+    let has_it = reskilled::has_perk(&mut game, player, "reskilled:agility_wind_runner");
 }
 ```
 

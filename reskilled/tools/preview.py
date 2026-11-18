@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Renders the scenes the preview tests write (see native/api/src/client/preview.rs) to PNG pictures.
+"""Renders the scenes the preview tests write (see mod/src/client/preview.rs) to PNG pictures.
 
     SKILLS_PREVIEW_DIR=/some/dir cargo test -p mod-reskilled preview
     python3 -I tools/preview.py /some/dir <vanilla assets>/assets/minecraft
