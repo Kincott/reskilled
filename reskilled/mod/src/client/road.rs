@@ -2,8 +2,8 @@
 //! advancement frames below it, on vanilla's stone backdrop; a header with the level and its raise; and a dock that
 //! tells about one perk and unlocks it.
 
-use crate::game::TextExt;
 use crate::game::Text;
+use crate::game::TextExt;
 use skills_core::area::area_of;
 use skills_core::defs::{Effect, PerkDef, skill_rgb};
 use skills_core::progress::{

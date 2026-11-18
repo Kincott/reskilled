@@ -3,9 +3,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
-use crate::game::{
-    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Game, Tag,
-};
+use crate::game::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Game, Holder, Tag};
 use skills_core::progress::{PlayerState, on_death};
 use skills_core::wire::{ToClient, decode_state, encode_state};
 
@@ -177,7 +175,7 @@ pub(crate) fn reset() {
 #[cfg(test)]
 mod tests {
     use crate::game::{Holder, Tag};
-use crate::test_host::dispatch::{dispatch_player_clone, dispatch_player_logged_in};
+    use crate::test_host::dispatch::{dispatch_player_clone, dispatch_player_logged_in};
     use serde_json::json;
     use skills_core::progress::{SkillProgress, level};
 
@@ -248,10 +246,8 @@ use crate::test_host::dispatch::{dispatch_player_clone, dispatch_player_logged_i
         let saved: Compound = [("value".into(), Tag::Compound(value))].into();
         let names: Compound = [("state".into(), Tag::Compound(saved))].into();
         let raw: Compound = [("reskilled".into(), Tag::Compound(names))].into();
-        host.attachments.insert(
-            Holder::Player(PLAYER),
-            mod_api::Attachments::from_nbt(raw),
-        );
+        host.attachments
+            .insert(Holder::Player(PLAYER), mod_api::Attachments::from_nbt(raw));
 
         // When it is read
         let read = state_of(&mut host, PLAYER);

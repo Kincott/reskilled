@@ -5,7 +5,7 @@ use serde_json::{Map, Value};
 use skills_core::defs::Action;
 
 use crate::game::{
-    Flow, Game, HudBatch, ItemStack, NativeCommand, NativeServerPlayer, NativeReloadListener,
+    Flow, Game, HudBatch, ItemStack, NativeCommand, NativeReloadListener, NativeServerPlayer,
     NativeWorldDraw, Text,
 };
 use crate::server::commands::{Source, run_command};
@@ -79,7 +79,9 @@ pub fn use_item(host: &mut dyn Game, item: &str) -> Flow {
 }
 
 pub fn use_item_on(host: &mut dyn Game, item: &str) -> Flow {
-    acted(host, |host, actor| enforce::on_use_item_on(host, actor, item))
+    acted(host, |host, actor| {
+        enforce::on_use_item_on(host, actor, item)
+    })
 }
 
 pub fn attack_entity(host: &mut dyn Game, kind: &str) -> Flow {
@@ -109,8 +111,7 @@ pub fn destroy_block(host: &mut dyn Game, pos: [i32; 3]) -> Flow {
         && let Some(player) = host.acting_player()
     {
         let rewarded = server::focus::rewarded(player.game_mode);
-        let placed =
-            server::focus::on_break(host, player.uuid, rewarded, &player.dimension, pos);
+        let placed = server::focus::on_break(host, player.uuid, rewarded, &player.dimension, pos);
         server::mechanics::on_break(host, player.uuid, &player.dimension, pos, placed);
         if rewarded && !placed {
             server::earning::on_break(host, player.uuid, main_hand.as_deref());
@@ -210,7 +211,9 @@ pub fn loot_drops(
 }
 
 pub fn interact_entity(host: &mut dyn Game, kind: &str, held: Option<&str>) -> Flow {
-    acted(host, |host, actor| enforce::on_interact(host, actor, kind, held))
+    acted(host, |host, actor| {
+        enforce::on_interact(host, actor, kind, held)
+    })
 }
 
 pub fn container_opened(host: &mut dyn Game, pos: Option<[i32; 3]>) -> Flow {
@@ -218,20 +221,6 @@ pub fn container_opened(host: &mut dyn Game, pos: Option<[i32; 3]>) -> Flow {
     acted(host, |host, actor| {
         enforce::on_container(host, actor, block.as_deref())
     })
-}
-
-pub fn inventory_click(
-    host: &mut dyn Game,
-    player: u128,
-    window: i32,
-    slot: i32,
-    button: i32,
-    mode: i32,
-) -> Flow {
-    match enforce::listed(host, |p| p.uuid == player) {
-        Some(actor) => enforce::on_inventory_click(host, &actor, window, slot, button, mode),
-        None => Flow::Continue,
-    }
 }
 
 pub fn player_swap_hands(host: &mut dyn Game, player: u128) -> Flow {
@@ -336,6 +325,9 @@ pub fn own_use_start_locked(stack: &ItemStack) -> bool {
     client::cache::with(|cache| cache.lacks(stack, |action| action == Action::Use))
 }
 
+/// The padlock on a locked item's icon. Unused until Horizon offers a global item-decorations hook again (the new
+/// API draws decorations only for an item's own `ItemPart`).
+#[allow(dead_code)]
 pub fn item_decorations(host: &dyn Game, batch: &mut HudBatch, stack: &ItemStack, x: f32, y: f32) {
     client::badge::draw_lock_badge(host, batch, stack, x, y);
 }
@@ -363,7 +355,14 @@ pub fn screen_render_post(host: &dyn Game, batch: &mut HudBatch, screen: &Screen
     client::screen::draw(host, batch, size, screen.mouse);
     client::anvil::note_screen(screen.menu);
     client::anvil::draw(host, batch, screen.menu, screen.rect, screen.mouse);
-    client::strip::draw_beside(host, batch, screen.id, screen.menu, screen.rect, screen.mouse);
+    client::strip::draw_beside(
+        host,
+        batch,
+        screen.id,
+        screen.menu,
+        screen.rect,
+        screen.mouse,
+    );
 }
 
 pub fn screen_mouse_pressed(host: &dyn Game, screen: &Screen<'_>, button: i32) -> Flow {
@@ -399,4 +398,3 @@ fn acted(host: &mut dyn Game, decide: impl FnOnce(&mut dyn Game, &Actor) -> Flow
         None => Flow::Continue,
     }
 }
-

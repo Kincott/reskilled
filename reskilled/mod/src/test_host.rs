@@ -6,12 +6,12 @@ use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use crate::game::TextExt;
-use crate::server::enforce::inventory_index;
 use crate::game::{
-    AttachmentResult, Compound, EntityRef, EquipmentSlot, Holder, Game,
-    HudBatch, ItemStack, LegacyRandom, LevelRef, NativeBlockReadError, NativeClientState,
-    NativeInventoryError, NativeInventoryKind, Text,
+    AttachmentResult, Compound, EntityRef, EquipmentSlot, Game, Holder, HudBatch, ItemStack,
+    LegacyRandom, LevelRef, NativeBlockReadError, NativeClientState, NativeInventoryError,
+    NativeInventoryKind, Text,
 };
+use crate::server::enforce::inventory_index;
 use mod_api::{AttachmentForm, AttachmentStore, AttachmentValue, Attachments};
 
 /// Records what the server sends and answers the tag helpers from its tables.
@@ -189,8 +189,16 @@ pub const OVERWORLD: &str = "minecraft:overworld";
 pub const SUMMONED_ID: u32 = 900;
 
 impl Game for TestHost {
-    fn attachment_holds(&mut self, holder: Holder, namespace: &str, name: &str) -> AttachmentResult<bool> {
-        self.attachments.entry(holder).or_default().holds(holder, namespace, name)
+    fn attachment_holds(
+        &mut self,
+        holder: Holder,
+        namespace: &str,
+        name: &str,
+    ) -> AttachmentResult<bool> {
+        self.attachments
+            .entry(holder)
+            .or_default()
+            .holds(holder, namespace, name)
     }
     fn attachment_decoded(
         &mut self,
@@ -198,7 +206,10 @@ impl Game for TestHost {
         namespace: &str,
         name: &str,
     ) -> AttachmentResult<Option<AttachmentValue>> {
-        self.attachments.entry(holder).or_default().decoded(holder, namespace, name)
+        self.attachments
+            .entry(holder)
+            .or_default()
+            .decoded(holder, namespace, name)
     }
     fn attachment_saved(
         &mut self,
@@ -206,7 +217,10 @@ impl Game for TestHost {
         namespace: &str,
         name: &str,
     ) -> AttachmentResult<Option<Compound>> {
-        self.attachments.entry(holder).or_default().saved(holder, namespace, name)
+        self.attachments
+            .entry(holder)
+            .or_default()
+            .saved(holder, namespace, name)
     }
     fn attachment_store(
         &mut self,
@@ -233,8 +247,16 @@ impl Game for TestHost {
             .or_default()
             .discard(holder, namespace, name, sync)
     }
-    fn attachment_queue_sync(&mut self, holder: Holder, namespace: &str, name: &str) -> AttachmentResult<()> {
-        self.attachments.entry(holder).or_default().queue_sync(holder, namespace, name)
+    fn attachment_queue_sync(
+        &mut self,
+        holder: Holder,
+        namespace: &str,
+        name: &str,
+    ) -> AttachmentResult<()> {
+        self.attachments
+            .entry(holder)
+            .or_default()
+            .queue_sync(holder, namespace, name)
     }
 
     fn net_send_to_player(
@@ -388,13 +410,16 @@ impl Game for TestHost {
 
     fn run_command_captured(&mut self, line: &str) -> crate::game::NativeCommandResult {
         let ran = self.run_command(line);
-        let mut result = crate::game::NativeCommandResult::default();
-        result.ran = ran;
-        result.result = i32::from(ran);
-        if !ran {
-            result.output = vec![Text::literal("No player was found")];
+        let output = if ran {
+            Vec::new()
+        } else {
+            vec![Text::literal("No player was found")]
+        };
+        crate::game::NativeCommandResult {
+            ran,
+            result: i32::from(ran),
+            output,
         }
-        result
     }
 
     fn entity_uuid(&mut self, entity: EntityRef) -> Option<u128> {
@@ -486,8 +511,13 @@ impl Game for TestHost {
         }
     }
 
-    fn level_random(&mut self, _dimension: &str) -> Option<&mut LegacyRandom> {
-        self.random.as_mut()
+    fn level_random(&mut self, _dimension: &str) -> Option<LegacyRandom> {
+        self.random.clone()
+    }
+
+    fn set_level_random(&mut self, _dimension: &str, random: LegacyRandom) -> bool {
+        self.random = Some(random);
+        true
     }
 
     fn window(&self) -> bool {
@@ -517,9 +547,11 @@ impl Game for TestHost {
     }
 
     fn client_state(&self) -> Option<NativeClientState> {
-        let mut state = NativeClientState::default();
-        state.eye_position = self.eye;
-        state.gui_size = self.gui_size;
+        let mut state = NativeClientState {
+            eye_position: self.eye,
+            gui_size: self.gui_size,
+            ..NativeClientState::default()
+        };
         if self.screen_up {
             state.screen = crate::game::NativeScreenKind::Other;
         }
@@ -814,7 +846,12 @@ pub mod dispatch {
         on::player_logged_in(player, name);
     }
 
-    pub fn dispatch_player_logged_out(host: &mut dyn Game, _mods: &[()], player: u128, _name: &str) {
+    pub fn dispatch_player_logged_out(
+        host: &mut dyn Game,
+        _mods: &[()],
+        player: u128,
+        _name: &str,
+    ) {
         on::player_logged_out(host, player);
     }
 

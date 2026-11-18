@@ -66,7 +66,7 @@ impl TextExt for Text {
 
 fn push_spans(text: &Text, inherited: Option<u32>, out: &mut Vec<(String, Option<u32>)>) {
     let color = text.style.color.as_deref().and_then(hex).or(inherited);
-    let mut run = |s: &str, out: &mut Vec<(String, Option<u32>)>| {
+    let run = |s: &str, out: &mut Vec<(String, Option<u32>)>| {
         if !s.is_empty() {
             out.push((s.to_owned(), color));
         }
@@ -149,7 +149,13 @@ fn pieces(template: &str) -> Vec<Piece> {
         }
         let digits = after.chars().take_while(char::is_ascii_digit).count();
         let (index, tail) = match after[digits..].strip_prefix("$s") {
-            Some(tail) if digits > 0 => (after[..digits].parse::<usize>().ok().and_then(|n| n.checked_sub(1)), tail),
+            Some(tail) if digits > 0 => (
+                after[..digits]
+                    .parse::<usize>()
+                    .ok()
+                    .and_then(|n| n.checked_sub(1)),
+                tail,
+            ),
             _ => match after.strip_prefix('s') {
                 Some(tail) => {
                     next += 1;

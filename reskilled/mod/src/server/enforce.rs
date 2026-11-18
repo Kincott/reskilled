@@ -498,16 +498,23 @@ pub fn on_equip(host: &mut dyn Game, actor: &Actor, slot: &str, item: Option<&st
     }
 }
 
+// Horizon's new mod API has no hook for clicks in vanilla's own inventory (`menu_clicked` hears only mods'
+// menus), so nothing calls the click checks below yet; `on_equip` takes off a locked piece instead. They and their
+// tests stay for when such a hook comes back.
 /// `inventory_click`'s window id for the player's own inventory, and its modes (vanilla's `ClickType` ids).
 pub const PLAYER_WINDOW: i32 = 0;
 pub const PICKUP: i32 = 0;
 pub const QUICK_MOVE: i32 = 1;
 pub const SWAP: i32 = 2;
 /// The player window's equipment slots: 5 head, 6 chest, 7 legs, 8 feet, 45 off hand.
+#[cfg_attr(not(test), allow(dead_code))]
 const WINDOW_EQUIPMENT: [i32; 5] = [5, 6, 7, 8, 45];
 /// The player window's main inventory (9..=35, the same in the inventory) and hotbar (36..=44, inventory 0..=8).
+#[cfg_attr(not(test), allow(dead_code))]
 const WINDOW_MAIN: std::ops::RangeInclusive<i32> = 9..=35;
+#[cfg_attr(not(test), allow(dead_code))]
 const WINDOW_HOTBAR: std::ops::RangeInclusive<i32> = 36..=44;
+#[cfg_attr(not(test), allow(dead_code))]
 const HOTBAR_SIZE: i32 = 9;
 /// A click on an equipment slot counts for the equip that follows within this many ticks.
 const CLICK_TICKS: u64 = 2;
@@ -533,6 +540,7 @@ fn placed_from_cursor(player: u128) -> bool {
 /// a wearable they may not wear is refused, so the item stays where it is. A click from the cursor straight into an
 /// equipment slot cannot be judged here (the server does not say what the cursor holds); it is noted, and
 /// `on_equip` sends the item back to the cursor.
+#[cfg_attr(not(test), allow(dead_code))]
 pub fn on_inventory_click(
     host: &mut dyn Game,
     actor: &Actor,
@@ -568,6 +576,7 @@ pub fn on_inventory_click(
 }
 
 /// The item in a window slot of the player's main inventory or hotbar.
+#[cfg_attr(not(test), allow(dead_code))]
 fn carried_at(host: &dyn Game, player: u128, window_slot: i32) -> Option<String> {
     let index = if WINDOW_MAIN.contains(&window_slot) {
         window_slot
@@ -588,6 +597,7 @@ fn carried_at(host: &dyn Game, player: u128, window_slot: i32) -> Option<String>
 
 /// Whether a shift-click would put the item on: the first of the settings' `equip_slots` rules that picks it names
 /// a worn slot, and that slot is empty.
+#[cfg_attr(not(test), allow(dead_code))]
 fn equips_into_empty_slot(host: &dyn Game, player: u128, item: &str) -> bool {
     let facts = HostFacts(host);
     let rules = current()
@@ -903,9 +913,7 @@ mod tests {
     /// The item enchanted with `enchantment` at `level`.
     fn enchanted(item: &str, enchantment: &str, level: u32) -> ItemStack {
         let mut stack = stack(item);
-        stack
-            .enchantments
-            .push((enchantment.into(), level));
+        stack.enchantments.push((enchantment.into(), level));
         stack
     }
 

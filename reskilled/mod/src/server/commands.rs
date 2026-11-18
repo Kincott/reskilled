@@ -300,8 +300,8 @@ fn full_id(arg: &str) -> String {
 
 #[cfg(test)]
 mod tests {
-    use crate::game::{NativeCommand};
-use crate::test_host::dispatch::{dispatch_player_logged_in, dispatch_register_commands};
+    use crate::game::NativeCommand;
+    use crate::test_host::dispatch::{dispatch_player_logged_in, dispatch_register_commands};
     use serde_json::json;
     use skills_core::progress::{PlayerState, SkillProgress, level, points_available};
     use skills_core::wire::ToClient;

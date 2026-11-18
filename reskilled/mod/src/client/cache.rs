@@ -4,7 +4,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{LazyLock, Mutex};
 
-use crate::game::{Holder, Game, ItemStack};
+use crate::game::{Game, Holder, ItemStack};
 use serde::{Deserialize, Serialize};
 use skills_core::defs::Action;
 use skills_core::locks::{Requirements, enchantment_requirements};
@@ -480,8 +480,10 @@ pub(crate) fn reset() {
 
 #[cfg(test)]
 mod tests {
-    use crate::game::{Holder, Game, ItemStack};
-use crate::test_host::dispatch::{dispatch_client_disconnecting, dispatch_net_from_server, dispatch_tick};
+    use crate::game::{Game, Holder, ItemStack};
+    use crate::test_host::dispatch::{
+        dispatch_client_disconnecting, dispatch_net_from_server, dispatch_tick,
+    };
     use skills_core::defs::{Action, SkillDef};
     use skills_core::locks::Requirements;
     use skills_core::progress::{PlayerState, Request, SkillProgress};

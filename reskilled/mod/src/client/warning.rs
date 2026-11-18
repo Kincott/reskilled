@@ -102,8 +102,8 @@ pub fn draw(host: &dyn Game, batch: &mut HudBatch, hidden: bool) {
 
 #[cfg(test)]
 mod tests {
-    use crate::game::{HudBatch};
-use crate::test_host::dispatch::{dispatch_gui_render_post};
+    use crate::game::HudBatch;
+    use crate::test_host::dispatch::dispatch_gui_render_post;
     use skills_core::defs::{Action, SkillDef};
     use skills_core::progress::{PlayerState, SkillProgress};
     use skills_core::registry::Defs;

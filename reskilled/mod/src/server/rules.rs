@@ -3,9 +3,7 @@
 
 use std::sync::Mutex;
 
-use crate::game::{
-    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Game, Tag,
-};
+use crate::game::{AttachmentCodec, AttachmentError, AttachmentType, Compound, Game, Holder, Tag};
 use skills_core::rules::Rules;
 use skills_core::wire::ToClient;
 

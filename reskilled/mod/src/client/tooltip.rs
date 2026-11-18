@@ -114,7 +114,7 @@ pub(super) fn action_name(action: Action) -> &'static Message {
 #[cfg(test)]
 mod tests {
     use crate::game::{ItemStack, Text};
-use crate::test_host::dispatch::{dispatch_tooltip};
+    use crate::test_host::dispatch::dispatch_tooltip;
     use skills_core::defs::{Action, SkillDef};
     use skills_core::locks::Requirements;
     use skills_core::progress::{PlayerState, SkillProgress};
@@ -339,9 +339,7 @@ use crate::test_host::dispatch::{dispatch_tooltip};
             damage: 0,
             ..ItemStack::default()
         };
-        sword
-            .enchantments
-            .push(("minecraft:sharpness".into(), 3));
+        sword.enchantments.push(("minecraft:sharpness".into(), 3));
 
         // When its tooltip is drawn, then with enchantment locks turned off by the server's rules
         let mut lines: Vec<(Text, u32)> = vec![(Text::literal("Wooden Sword"), WHITE)];

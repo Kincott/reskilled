@@ -10,7 +10,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::{Arc, Mutex};
 
 use crate::game::{
-    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Game, ItemStack,
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Game, Holder, ItemStack,
     RandomSource, Tag,
 };
 use skills_core::defs::{Action, DamageKind, Direction, Reward};
@@ -356,7 +356,7 @@ pub fn bonus_drops(
         .filter(|(matcher, _)| matches(matcher, TargetKind::Block, &block, &facts))
         .map(|(_, chance)| *chance)
         .collect();
-    let Some(random) = host.level_random(dimension) else {
+    let Some(mut random) = host.level_random(dimension) else {
         return;
     };
     for chance in chances {
@@ -367,6 +367,7 @@ pub fn bonus_drops(
             drops.push(extra);
         }
     }
+    host.set_level_random(dimension, random);
 }
 
 /// Forgets what this module keeps for the running world, as the server stops.
@@ -382,7 +383,10 @@ pub(crate) fn reset() {
 #[cfg(test)]
 mod tests {
     use crate::game::{Holder, ItemStack, LegacyRandom};
-use crate::test_host::dispatch::{dispatch_living_incoming_damage, dispatch_player_logged_out, dispatch_player_xp_change, dispatch_prepare_anvil};
+    use crate::test_host::dispatch::{
+        dispatch_living_incoming_damage, dispatch_player_logged_out, dispatch_player_xp_change,
+        dispatch_prepare_anvil,
+    };
     use serde_json::{Value, json};
     use skills_core::effects::DIG_LOCK;
     use skills_core::progress::{PlayerState, SkillProgress};

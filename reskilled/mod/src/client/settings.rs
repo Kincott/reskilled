@@ -303,8 +303,8 @@ impl RuleChoice {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::TextExt;
     use crate::client::cache::SETTINGS_FILE;
+    use crate::game::TextExt;
     use crate::test_host::{TestHost, exclusive};
 
     #[test]

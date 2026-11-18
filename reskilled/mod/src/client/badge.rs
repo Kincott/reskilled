@@ -2,6 +2,7 @@
 //! they do not have. The icon is dimmed and the padlock sits in its bottom-left corner, clear of the stack count.
 //! Drawn from the cached requirements; an item not answered yet is asked for and gets its padlock once the answer
 //! is in.
+#![cfg_attr(not(test), allow(dead_code))]
 
 use crate::game::{Game, HudBatch, ItemStack};
 

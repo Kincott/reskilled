@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::Mutex;
 
 use crate::game::{
-    AttachmentCodec, AttachmentError, AttachmentType, Compound, Holder, Game, Tag, Text,
+    AttachmentCodec, AttachmentError, AttachmentType, Compound, Game, Holder, Tag, Text,
 };
 use serde::{Deserialize, Serialize};
 use skills_core::progress::{PlayerState, own_level};

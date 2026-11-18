@@ -718,9 +718,11 @@ fn grow_crops(host: &mut dyn Game, player: u128, dimension: &str, feet: [f64; 3]
         }
     }
     for (pos, age) in growing {
-        let roll = host
-            .level_random(dimension)
-            .map(|random| random.next_double());
+        let roll = host.level_random(dimension).map(|mut random| {
+            let roll = random.next_double();
+            host.set_level_random(dimension, random);
+            roll
+        });
         if roll.is_some_and(|roll| roll < chance) {
             // A crop at its last stage has no next age: the change is refused and it stays ripe.
             host.set_block_property(pos, AGE, &(age + 1).to_string());

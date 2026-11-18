@@ -6,7 +6,9 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::game::{Game, HudBatch, ItemStack, Text, TextExt};
-use crate::test_host::dispatch::{dispatch_gui_render_post, dispatch_item_decorations, dispatch_tooltip};
+use crate::test_host::dispatch::{
+    dispatch_gui_render_post, dispatch_item_decorations, dispatch_tooltip,
+};
 use skills_core::defs::{Action, DefKind};
 use skills_core::locks::Requirements;
 use skills_core::progress::{PlayerState, SkillProgress};

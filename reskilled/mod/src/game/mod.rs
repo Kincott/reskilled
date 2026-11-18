@@ -7,8 +7,7 @@ use std::sync::Arc;
 
 pub use mod_api::{
     AttachmentCodec, AttachmentError, AttachmentForm, AttachmentStore, AttachmentType,
-    AttachmentValue, BlockStateId, Compound, EquipmentSlot, Flow, Holder, LegacyRandom,
-    RandomSource, Tag, Text,
+    AttachmentValue, Compound, EquipmentSlot, Flow, Holder, LegacyRandom, RandomSource, Tag, Text,
 };
 
 mod host;
@@ -62,6 +61,32 @@ impl ItemStack {
     }
 }
 
+/// A block state the game handed over (`default_state`), for `set_block`: an index into the states seen so far.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct BlockStateId(pub u32);
+
+static STATES: std::sync::Mutex<Vec<mod_api::BlockState>> = std::sync::Mutex::new(Vec::new());
+
+impl BlockStateId {
+    pub fn of(state: mod_api::BlockState) -> Self {
+        let mut states = STATES
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let index = states.iter().position(|s| *s == state).unwrap_or_else(|| {
+            states.push(state);
+            states.len() - 1
+        });
+        Self(index as u32)
+    }
+
+    pub fn state(self) -> Option<mod_api::BlockState> {
+        let states = STATES
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        states.get(self.0 as usize).copied()
+    }
+}
+
 /// A live entity, by the id the game gave it (`Entity.getId`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub struct EntityRef {
@@ -97,7 +122,9 @@ fn intern(dimension: &str) -> &'static str {
     use std::collections::BTreeSet;
     use std::sync::Mutex;
     static NAMES: Mutex<BTreeSet<&'static str>> = Mutex::new(BTreeSet::new());
-    let mut names = NAMES.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let mut names = NAMES
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     if let Some(name) = names.get(dimension) {
         return name;
     }
@@ -261,14 +288,43 @@ impl HudBatch {
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum DrawOp {
-    Fill { rect: [f32; 4], argb: u32 },
-    Quad { points: [[f32; 2]; 4], argb: u32 },
-    Text { text: String, at: [f32; 2], rgb: u32, shadow: bool },
-    Item { item: String, at: [f32; 2], size: f32 },
-    Sprite { name: String, src: [f32; 4], dst: [f32; 4] },
-    NineSlice { sprite: String, rect: [f32; 4], color: u32 },
-    MenuBackground { rect: [f32; 4], in_world: bool },
-    Tooltip { lines: Vec<Text>, at: [f32; 2] },
+    Fill {
+        rect: [f32; 4],
+        argb: u32,
+    },
+    Quad {
+        points: [[f32; 2]; 4],
+        argb: u32,
+    },
+    Text {
+        text: String,
+        at: [f32; 2],
+        rgb: u32,
+        shadow: bool,
+    },
+    Item {
+        item: String,
+        at: [f32; 2],
+        size: f32,
+    },
+    Sprite {
+        name: String,
+        src: [f32; 4],
+        dst: [f32; 4],
+    },
+    NineSlice {
+        sprite: String,
+        rect: [f32; 4],
+        color: u32,
+    },
+    MenuBackground {
+        rect: [f32; 4],
+        in_world: bool,
+    },
+    Tooltip {
+        lines: Vec<Text>,
+        at: [f32; 2],
+    },
 }
 
 /// The world quads a frame draws, recorded by the rules and played onto the game's level draw by the hook.

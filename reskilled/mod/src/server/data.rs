@@ -223,7 +223,10 @@ pub(crate) fn reset() {
 
 #[cfg(test)]
 pub(crate) mod tests {
-    use crate::test_host::dispatch::{dispatch_add_server_reload_listeners, dispatch_modify_default_components, dispatch_server_data_loaded, dispatch_server_reload_listener_apply};
+    use crate::test_host::dispatch::{
+        dispatch_add_server_reload_listeners, dispatch_modify_default_components,
+        dispatch_server_data_loaded, dispatch_server_reload_listener_apply,
+    };
     use serde_json::{Value, json};
     use skills_core::defs::Action;
 
@@ -299,10 +302,8 @@ pub(crate) mod tests {
         // after this mod's did
         let _serial = exclusive();
         let mut host = TestHost::default();
-        let foreign = crate::game::NativeReloadListener::json(
-            "othermod:things",
-            "reskilled/skills",
-        );
+        let foreign =
+            crate::game::NativeReloadListener::json("othermod:things", "reskilled/skills");
         let sneaky = [("othermod:sneaky".to_string(), skill("othermod:sneaky"))];
 
         // When the data loads twice
