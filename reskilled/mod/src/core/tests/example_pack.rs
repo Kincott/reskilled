@@ -49,9 +49,9 @@ fn files_of(pack: &Path) -> Vec<SourceFile> {
 
 /// The shipped data, then the example pack, as a game with both installed loads them.
 fn with_example() -> (Defs, Vec<DefError>) {
-    let mut files = files_of(&root(".."));
+    let mut files = files_of(&root("../.."));
     files.extend(files_of(&root(
-        "../../claude-skill/reskilled-modding/example-pack",
+        "../../../claude-skill/reskilled-modding/example-pack",
     )));
     for (order, file) in files.iter_mut().enumerate() {
         file.order = order;
@@ -139,9 +139,9 @@ fn every_key_the_example_pack_names_has_english() {
     let read = |path: &str| -> BTreeMap<String, String> {
         serde_json::from_str(&fs::read_to_string(root(path)).unwrap()).unwrap()
     };
-    let mut lang = read("../assets/reskilled/lang/en_us.json");
+    let mut lang = read("../../assets/reskilled/lang/en_us.json");
     lang.extend(read(
-        "../../claude-skill/reskilled-modding/example-pack/assets/examplemod/lang/en_us.json",
+        "../../../claude-skill/reskilled-modding/example-pack/assets/examplemod/lang/en_us.json",
     ));
     let mut keys: Vec<&str> = Vec::new();
     for skill in defs

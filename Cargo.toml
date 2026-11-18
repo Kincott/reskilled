@@ -1,5 +1,6 @@
 # Development workspace only: lets `cargo build` and `cargo test` run the Reskilled crates together.
-# It is not shipped; the launcher stages the bundle (reskilled/native) into Horizon's own workspace.
+# It is not shipped: the mod is reskilled/mod, and the launcher builds it on its own against the pinned SDK.
 [workspace]
 resolver = "3"
-members = ["reskilled/mod/core", "reskilled/mod"]
+members = ["reskilled/mod/src/core", "reskilled/mod"]
+exclude = ["reskilled/mod/.horizon"]

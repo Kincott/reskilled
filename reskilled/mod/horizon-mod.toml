@@ -1,10 +1,16 @@
 id = "reskilled"
 name = "Reskilled"
-version = "0.1.0"
+version = "0.2.0"
 description = "Skills, perks and gear locks for Horizon. Fills the role of Reskillable and Level Up! Reloaded on Horizon (not affiliated)."
 authors = []
-# Content part: the default data files and English text. The rules run in the native bundle (../native).
+# A native mod: the rules in src/ and core/, compiled by the launcher against the game build [native] pins,
+# beside the default data files (data/) and English text (assets/).
 api = "0.2"
 side = "both"
 # registries: "May add blocks, items, mob effects and entity types to your worlds".
 capabilities = ["registries"]
+
+[native]
+game = "26.3"
+horizon = "0b14f8acfd97fa2c750e42795249dcc981178ca4"
+mixins = "e59da9094f0c2fdda6c627fe9eff22dec6a906f0"
