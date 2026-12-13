@@ -14,6 +14,7 @@ mod host;
 pub use host::Game;
 
 pub mod client;
+pub mod modlog;
 mod text;
 pub use text::TextExt;
 pub mod server;

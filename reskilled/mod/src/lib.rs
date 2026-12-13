@@ -62,6 +62,7 @@ pub(crate) struct Mod;
 #[mod_api::horizon_mod]
 impl Hooks for Mod {
     fn register(&self, r: &mut dyn Registrar, _cx: &RegistrationContext) {
+        game::modlog::install();
         {
             let mut payloads = r.payload_handlers();
             let mut registrar = payloads.registrar(CHANNEL_VERSION);
